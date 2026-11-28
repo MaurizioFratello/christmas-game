@@ -27,14 +27,14 @@
     height: 100%;
     pointer-events: none;
     z-index: 4;
-    image-rendering: pixelated;
+    image-rendering: auto;
   }
   #vignette {
     position: fixed;
     inset: 0;
     pointer-events: none;
     z-index: 3;
-    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.72) 100%);
+    background: radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,0.42) 100%);
   }
   #hint {
     position: fixed;
@@ -103,7 +103,7 @@
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
-  scene.fog = new THREE.FogExp2(0x000000, 0.052);
+  scene.fog = new THREE.FogExp2(0x000000, 0.042);
 
   var camera = new THREE.PerspectiveCamera(70, 1, 0.06, 80);
   camera.rotation.order = "YXZ";
@@ -116,33 +116,33 @@
   renderer.domElement.className = "view";
   document.body.appendChild(renderer.domElement);
 
-  var amb = new THREE.AmbientLight(0xb7c0ce, 0.055);
+  var amb = new THREE.AmbientLight(0x9aa3b0, 0.045);
   scene.add(amb);
 
-  var flash = new THREE.SpotLight(0xfff1dc, 4.2, 22, 0.55, 0.48, 1);
+  var flash = new THREE.SpotLight(0xfff3e0, 2.35, 30, 0.62, 0.45, 1);
   flash.position.set(0, 0, 0);
   flash.target.position.set(0, 0.04, -1);
   camera.add(flash);
   camera.add(flash.target);
   scene.add(camera);
 
-  var fill = new THREE.PointLight(0xffe2c0, 0.55, 4.2, 2);
+  var fill = new THREE.PointLight(0xffe2c0, 0.55, 5.5, 2);
   fill.position.set(0, -0.15, -0.2);
   camera.add(fill);
 
-  var stageSpot = new THREE.SpotLight(0xf3f6ff, 3.4, 16, 0.85, 0.35, 1);
+  var stageSpot = new THREE.SpotLight(0xf3f6ff, 3.6, 18, 0.9, 0.35, 1);
   stageSpot.position.set(1.4, 3.45, -36.2);
   stageSpot.target.position.set(BAND_AIM_X, 1.5, BAND_AIM_Z);
   scene.add(stageSpot);
   scene.add(stageSpot.target);
 
-  var stageSpotB = new THREE.SpotLight(0xfff4e2, 2.2, 14, 0.7, 0.4, 1);
+  var stageSpotB = new THREE.SpotLight(0xfff4e2, 2.4, 16, 0.72, 0.4, 1);
   stageSpotB.position.set(2.2, 3.3, -43.4);
   stageSpotB.target.position.set(6.1, 1.3, -40.2);
   scene.add(stageSpotB);
   scene.add(stageSpotB.target);
 
-  var personLight = new THREE.PointLight(0xfff6ea, 1.35, 11, 2);
+  var personLight = new THREE.PointLight(0xfff6ea, 1.55, 12, 2);
   personLight.position.set(0.4, 2.7, -36.8);
   scene.add(personLight);
 
@@ -254,27 +254,27 @@
       onStage = x > 3.45 && x < 8.35 && z < -34.9 && z > -44.1;
       inHall = Math.abs(x) < 1.55 && z < -15.2 && z > -31.7;
       if (onStage) continue;
-      var color = "#3c342c";
-      var shade = 0.75 + hash(ix * 19 + iz * 3) * 0.4;
+      var color = "#5c4638";
+      var shade = 0.9 + hash(ix * 19 + iz * 3) * 0.18;
       if (inRoom) {
-        color = hash(ix * 5 + iz) > 0.7 ? "#1a5534" : "#123f28";
-        shade = 0.92 + hash(ix - iz) * 0.16;
+        color = hash(ix * 5 + iz) > 0.7 ? "#1c5c34" : "#144828";
+        shade = 0.94 + hash(ix - iz) * 0.12;
       } else if (inHall) {
-        color = "#12141a";
+        color = "#323844";
         shade = 1;
       }
       addBox(world, x, -0.5, z, 0.98, 1.0, 0.98, color, shade);
     }
   }
 
-  fillBox(-2.55, -1.42, -31.15, -15.6, 3.55, "#1e222b", false);
-  fillBox(1.42, 2.55, -31.15, -15.6, 3.55, "#1e222b", false);
-  fillBox(-4.35, -1.42, -16.85, -15.6, 4.05, "#191d26", false);
-  fillBox(1.42, 4.35, -16.85, -15.6, 4.05, "#191d26", false);
-  fillBox(-3.55, -1.55, -32.2, -31.15, 4.0, "#22262e", false);
-  fillBox(1.55, 9.15, -32.2, -31.15, 4.0, "#22262e", false);
-  fillBox(-3.55, 9.15, -46.35, -45.5, 4.0, "#22262e", false);
-  fillBox(-3.55, -2.7, -45.5, -31.15, 4.0, "#22262e", false);
+  fillBox(-2.55, -1.42, -31.15, -15.6, 3.55, "#3a4354", false);
+  fillBox(1.42, 2.55, -31.15, -15.6, 3.55, "#3a4354", false);
+  fillBox(-4.35, -1.42, -16.85, -15.6, 4.05, "#343c4c", false);
+  fillBox(1.42, 4.35, -16.85, -15.6, 4.05, "#343c4c", false);
+  fillBox(-3.55, -1.55, -32.2, -31.15, 4.0, "#3a4352", false);
+  fillBox(1.55, 9.15, -32.2, -31.15, 4.0, "#3a4352", false);
+  fillBox(-3.55, 9.15, -46.35, -45.5, 4.0, "#3a4352", false);
+  fillBox(-3.55, -2.7, -45.5, -31.15, 4.0, "#3a4352", false);
   fillBox(8.5, 9.15, -45.5, -32.15, 4.15, "#2c3344", true);
 
   for (x = -1.15; x <= 1.15; x += 0.85) {
@@ -357,9 +357,9 @@
     var s = 0.78;
     var step = 0.84;
     var i, iy, lx, lz;
-    var leaf = hash(tx * 9 + tz) > 0.5 ? "#1b4a2e" : "#143c28";
+    var leaf = hash(tx * 9 + tz) > 0.5 ? "#247044" : "#1c5a36";
     for (i = 0; i < trunksHigh; i++) {
-      addBox(world, tx, 0.28 + i * step, tz, s * 0.7, s, s * 0.7, i % 2 ? "#6a4930" : "#593d28");
+      addBox(world, tx, 0.28 + i * step, tz, s * 0.7, s, s * 0.7, i % 2 ? "#7a5438" : "#68462e");
     }
     var top = 0.28 + trunksHigh * step;
     var cs = 0.8;
@@ -430,7 +430,7 @@
 
   function buildFigure() {
     var dst = empty();
-    var suit = "#2c3140";
+    var suit = "#3a4456";
     var shirt = "#e6dfd2";
     var head = "#f0e9de";
     addBox(dst, -0.16, 1.05, 0, 0.28, 2.1, 0.3, suit);
@@ -795,26 +795,24 @@
   var knob = document.getElementById("knob");
 
   function drawGrain(amount) {
-    var heavy = amount > 0.62;
-    var w = heavy ? 72 : 150;
-    var h = heavy ? 40 : 84;
+    var w = 360;
+    var h = 200;
     if (grain.width !== w) {
       grain.width = w;
       grain.height = h;
     }
     var img = gctx.createImageData(w, h);
     var d = img.data;
-    var density = 0.35 + amount * 0.65;
-    var i, n, a;
+    var density = 0.1 + amount * 0.28;
+    var i, n;
     for (i = 0; i < d.length; i += 4) {
       if (Math.random() > density) continue;
       n = Math.random();
-      a = (heavy ? 150 : 70) + n * (heavy ? 105 : 90);
-      d[i] = d[i + 1] = d[i + 2] = n * 255;
-      d[i + 3] = a;
+      d[i] = d[i + 1] = d[i + 2] = 190 + n * 65;
+      d[i + 3] = 22 + amount * 55 + n * 18;
     }
     gctx.putImageData(img, 0, 0);
-    grain.style.opacity = String(0.16 + Math.pow(amount, 1.25) * 0.84);
+    grain.style.opacity = String(0.14 + amount * 0.28);
   }
 
   var audio = null;
@@ -1025,7 +1023,8 @@
     var fdx = camera.position.x - figure.position.x;
     var fdz = camera.position.z - figure.position.z;
     var fdist = Math.hypot(fdx, fdz);
-    var targetThreat = clamp((12.5 - fdist) / (12.5 - 2.4), 0, 1);
+    var close = clamp((5.2 - fdist) / (5.2 - 2.15), 0, 1);
+    var targetThreat = close * close;
     if (mode === "cine" || camera.position.z < DOOR_Z - 0.3) targetThreat = 0;
     threat += (targetThreat - threat) * Math.min(1, dt * 2.2);
 
