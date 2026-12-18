@@ -132,13 +132,13 @@
   fill.position.set(0, -0.15, -0.2);
   camera.add(fill);
 
-  var stageSpot = new THREE.SpotLight(0xf4f7ff, 0.15, 22, 0.85, 0.35, 1);
+  var stageSpot = new THREE.SpotLight(0xf4f7ff, 0, 22, 0.85, 0.35, 1);
   stageSpot.position.set(8, 6.4, -61);
   stageSpot.target.position.set(21, 2.4, -61);
   scene.add(stageSpot);
   scene.add(stageSpot.target);
 
-  var stageSpotB = new THREE.SpotLight(0xfff4e2, 0.1, 18, 0.7, 0.4, 1);
+  var stageSpotB = new THREE.SpotLight(0xfff4e2, 0, 18, 0.7, 0.4, 1);
   stageSpotB.position.set(9, 5.6, -57);
   stageSpotB.target.position.set(21, 2.0, -58);
   scene.add(stageSpotB);
@@ -350,7 +350,17 @@
     O: [".###.", "#...#", "#...#", "#...#", ".###."],
     A: [".###.", "#...#", "#####", "#...#", "#...#"],
     S: ["#####", "#....", "#####", "....#", "#####"],
-    I: ["#####", "..#..", "..#..", "..#..", "#####"]
+    I: ["#####", "..#..", "..#..", "..#..", "#####"],
+    M: ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
+    U: ["#...#", "#...#", "#...#", "#...#", ".###."],
+    N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"],
+    C: [".###.", "#....", "#....", "#....", ".###."],
+    H: ["#...#", "#...#", "#####", "#...#", "#...#"],
+    J: ["..###", "...#.", "...#.", "#..#.", ".##.."],
+    L: ["#....", "#....", "#....", "#....", "#####"],
+    Y: ["#...#", ".#.#.", "..#..", "..#..", "..#.."],
+    "2": [".###.", "#...#", "..##.", ".#...", "#####"],
+    D: ["####.", "#...#", "#...#", "#...#", "####."]
   };
 
   function blitWall(glyph, wx, yBase, zCenter, p, color) {
@@ -375,14 +385,19 @@
     }
   }
 
-  var letters = ["O", "A", "S", "I", "S"];
-  var lp = 0.36;
-  var span = 5 * lp + 0.5;
-  var zWord = BAND_AIM_Z - ((letters.length - 1) * span) / 2;
-  for (ix = 0; ix < letters.length; ix++) {
-    blitWall(letters[ix], 24.2, 3.4, zWord, lp, "#f3f0e7");
-    zWord += span;
+  function blitLine(text, wx, yBase, zCenter, p, color) {
+    var gap = p * 0.85;
+    var step = 5 * p + gap;
+    var z = zCenter - ((text.length - 1) * step) / 2;
+    var i;
+    for (i = 0; i < text.length; i++) {
+      if (text.charAt(i) !== " ") blitWall(text.charAt(i), wx, yBase, z, p, color);
+      z += step;
+    }
   }
+  blitLine("OASIS", 24.2, 4.55, BAND_AIM_Z, 0.34, "#f7f4ee");
+  blitLine("MUNICH", 24.2, 3.35, BAND_AIM_Z, 0.22, "#d5dee8");
+  blitLine("JULY 2ND", 24.2, 2.45, BAND_AIM_Z, 0.18, "#f0d78c");
 
   function addTree(tx, tz, trunksHigh) {
     var s = 0.78;
@@ -627,6 +642,27 @@
     }
   }
 
+  function addBody(dst, coat, pants, hair) {
+    var skin = "#e0b898";
+    addBox(dst, -0.14, 0.42, 0, 0.22, 0.84, 0.22, pants);
+    addBox(dst, 0.14, 0.42, 0, 0.22, 0.84, 0.22, pants);
+    addBox(dst, 0, 1.12, 0, 0.56, 0.64, 0.32, coat);
+    addBox(dst, 0, 1.7, 0, 0.36, 0.36, 0.36, skin);
+    addBox(dst, -0.09, 1.74, 0.2, 0.08, 0.08, 0.05, "#1a1a1a");
+    addBox(dst, 0.09, 1.74, 0.2, 0.08, 0.08, 0.05, "#1a1a1a");
+    addBox(dst, 0, 1.92, 0, 0.4, 0.16, 0.4, hair);
+  }
+
+  function makeArm(coat, side) {
+    var pivot = new THREE.Group();
+    pivot.position.set(side * 0.42, 1.4, 0.06);
+    var a = empty();
+    addBox(a, 0, -0.3, 0, 0.16, 0.58, 0.16, coat);
+    addBox(a, 0, -0.62, 0.05, 0.13, 0.13, 0.13, "#e0b898");
+    pivot.add(bake(a));
+    return pivot;
+  }
+
   var bandSpecs = [
     { x: 20.5, z: -57.3, coat: "#d9d3c6", pants: "#2a2e36", hair: "#1a1a1a", guitar: "chunk" },
     { x: 20.5, z: -59.8, coat: "#31425e", pants: "#22262c", hair: "#24180f", guitar: "chunk" },
@@ -635,14 +671,29 @@
   var band = [];
   for (ix = 0; ix < bandSpecs.length; ix++) {
     var spec = bandSpecs[ix];
-    var bd = empty();
-    addHuman(bd, spec.coat, spec.pants, spec.hair, spec.guitar || null, false);
-    var bm = bake(bd);
-    bm.position.set(spec.x, STAGE_H, spec.z);
-    bm.rotation.y = -Math.PI / 2;
-    bm.userData.phase = ix * 0.7;
-    scene.add(bm);
-    band.push(bm);
+    var player = new THREE.Group();
+    var bodyDst = empty();
+    addBody(bodyDst, spec.coat, spec.pants, spec.hair);
+    player.add(bake(bodyDst));
+    var gdst = empty();
+    if (spec.guitar === "bass") blitGuitar(gdst, GUITAR_BASS, 0.48, "#8a4a28", "#3a2816");
+    else blitGuitar(gdst, GUITAR_CHUNK, 0.72, "#c47a32", "#4a3018");
+    var guitar = bake(gdst);
+    player.add(guitar);
+    var hold = makeArm(spec.coat, -1);
+    var strum = makeArm(spec.coat, 1);
+    player.add(hold);
+    player.add(strum);
+    player.position.set(spec.x, STAGE_H, spec.z);
+    player.rotation.y = -Math.PI / 2;
+    player.userData.phase = ix * 1.3;
+    player.userData.homeX = spec.x;
+    player.userData.homeZ = spec.z;
+    player.userData.guitar = guitar;
+    player.userData.hold = hold;
+    player.userData.strum = strum;
+    scene.add(player);
+    band.push(player);
   }
 
   var drummer = new THREE.Group();
@@ -661,7 +712,9 @@
   var drumSticks = [makeStick(-1), makeStick(1)];
   drummer.position.set(20.7, STAGE_H, -62.2);
   drummer.rotation.y = -Math.PI / 2;
-  drummer.userData.phase = 2.1;
+  drummer.userData.phase = 2.4;
+  drummer.userData.homeX = 20.7;
+  drummer.userData.homeZ = -62.2;
   scene.add(drummer);
   band.push(drummer);
 
@@ -771,48 +824,120 @@
     yawC = yawToward(camera.position.x, camera.position.z, BAND_AIM_X, BAND_AIM_Z);
   }
 
+  function noiseBurst(seconds) {
+    var rate = audio.ctx.sampleRate;
+    var len = Math.max(1, Math.floor(rate * seconds));
+    var buf = audio.ctx.createBuffer(1, len, rate);
+    var data = buf.getChannelData(0);
+    var i;
+    for (i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    var src = audio.ctx.createBufferSource();
+    src.buffer = buf;
+    return src;
+  }
+
   function playClick() {
     if (!audio) return;
+    if (audio.ctx.state === "suspended") audio.ctx.resume();
     var t = audio.ctx.currentTime;
-    var osc = audio.ctx.createOscillator();
+    var src = noiseBurst(0.09);
+    var hp = audio.ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 500;
     var gain = audio.ctx.createGain();
+    gain.gain.setValueAtTime(0.85, t);
+    gain.gain.linearRampToValueAtTime(0.001, t + 0.09);
+    src.connect(hp);
+    hp.connect(gain);
+    gain.connect(audio.music);
+    src.start(t);
+    var osc = audio.ctx.createOscillator();
+    var og = audio.ctx.createGain();
     osc.type = "square";
-    osc.frequency.setValueAtTime(1680, t);
-    osc.frequency.exponentialRampToValueAtTime(380, t + 0.04);
-    gain.gain.setValueAtTime(0.18, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
-    osc.connect(gain);
-    gain.connect(audio.master);
+    osc.frequency.setValueAtTime(1400, t);
+    osc.frequency.exponentialRampToValueAtTime(420, t + 0.06);
+    og.gain.setValueAtTime(0.7, t);
+    og.gain.linearRampToValueAtTime(0.001, t + 0.07);
+    var body = audio.ctx.createOscillator();
+    var bg = audio.ctx.createGain();
+    body.type = "sine";
+    body.frequency.setValueAtTime(640, t);
+    body.frequency.exponentialRampToValueAtTime(180, t + 0.07);
+    bg.gain.setValueAtTime(0.55, t);
+    bg.gain.linearRampToValueAtTime(0.001, t + 0.08);
+    body.connect(bg);
+    bg.connect(audio.music);
+    body.start(t);
+    body.stop(t + 0.09);
+    osc.connect(og);
+    og.connect(audio.music);
     osc.start(t);
-    osc.stop(t + 0.07);
+    osc.stop(t + 0.08);
   }
 
   function playDrum(kind) {
     if (!audio) return;
     var t = audio.ctx.currentTime;
-    var osc = audio.ctx.createOscillator();
-    var gain = audio.ctx.createGain();
     if (kind === "kick") {
+      var osc = audio.ctx.createOscillator();
+      var gain = audio.ctx.createGain();
       osc.type = "sine";
-      osc.frequency.setValueAtTime(150, t);
-      osc.frequency.exponentialRampToValueAtTime(46, t + 0.12);
-      gain.gain.setValueAtTime(0.36, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-    } else if (kind === "snare") {
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(210, t);
-      gain.gain.setValueAtTime(0.14, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-    } else {
-      osc.type = "square";
-      osc.frequency.setValueAtTime(3800, t);
-      gain.gain.setValueAtTime(0.028, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+      osc.frequency.setValueAtTime(196, t);
+      osc.frequency.exponentialRampToValueAtTime(78, t + 0.12);
+      gain.gain.setValueAtTime(0.72, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(gain);
+      gain.connect(audio.music);
+      osc.start(t);
+      osc.stop(t + 0.22);
+      return;
     }
-    osc.connect(gain);
-    gain.connect(audio.master);
+    if (kind === "snare") {
+      var noise = noiseBurst(0.12);
+      var hp = audio.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 900;
+      var ng = audio.ctx.createGain();
+      ng.gain.setValueAtTime(0.45, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      noise.connect(hp);
+      hp.connect(ng);
+      ng.connect(audio.music);
+      noise.start(t);
+      return;
+    }
+    var hat = noiseBurst(0.04);
+    var hf = audio.ctx.createBiquadFilter();
+    hf.type = "highpass";
+    hf.frequency.value = 5000;
+    var hg = audio.ctx.createGain();
+    hg.gain.setValueAtTime(0.16, t);
+    hg.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    hat.connect(hf);
+    hf.connect(hg);
+    hg.connect(audio.music);
+    hat.start(t);
+  }
+
+  var RIFF = [349.2, 440, 523.3, 392];
+  function playRiff(step) {
+    if (!audio) return;
+    var t = audio.ctx.currentTime;
+    var osc = audio.ctx.createOscillator();
+    var filter = audio.ctx.createBiquadFilter();
+    var gain = audio.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.value = RIFF[step % RIFF.length];
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1800, t);
+    filter.frequency.exponentialRampToValueAtTime(700, t + 0.3);
+    gain.gain.setValueAtTime(0.2, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audio.music);
     osc.start(t);
-    osc.stop(t + 0.2);
+    osc.stop(t + 0.36);
   }
 
   function startSong() {
@@ -839,6 +964,7 @@
     if (beat === 0 || beat === 2) playDrum("kick");
     if (beat === 1 || beat === 3) playDrum("snare");
     playDrum("hat");
+    playRiff(songStep);
     songStep++;
     songNext = t + 0.48;
   }
@@ -880,27 +1006,30 @@
       }
     }
 
-    if (beerState === 2 && cineT > 4.4) {
-      var drop = smooth(clamp((cineT - 4.4) / 1.45, 0, 1));
-      curtain.position.y = -7.4 * drop;
-      stageSpot.intensity = 0.15 + 3.15 * drop;
-      stageSpotB.intensity = 0.1 + 2.15 * drop;
-      if (drop >= 1) curtainDropped = true;
-    }
-
-    var clicks = [6.15, 6.63, 7.11, 7.59];
-    while (stickBeat < 4 && cineT >= clicks[stickBeat]) {
+    var clicks = [4.45, 5.05, 5.65, 6.25];
+    while (beerState === 2 && stickBeat < 4 && cineT >= clicks[stickBeat]) {
       playClick();
       stickPulse = 1;
       stickBeat++;
     }
-    stickPulse = Math.max(0, stickPulse - dt * 8);
-    drumSticks[0].position.x = -0.32 + stickPulse * 0.22;
-    drumSticks[1].position.x = 0.32 - stickPulse * 0.22;
+    stickPulse = Math.max(0, stickPulse - dt * 7);
+    if (!songOn) {
+      drumSticks[0].rotation.z = 0.7 - stickPulse * 1.15;
+      drumSticks[1].rotation.z = -0.7 + stickPulse * 1.15;
+      curtain.position.x = 17.55 + Math.sin(stickPulse * 18) * stickPulse * 0.05;
+    }
 
-    if (stickBeat >= 4 && cineT > 7.9) {
-      startSong();
-      mode = "play";
+    if (stickBeat >= 4 && cineT > 6.45) {
+      var drop = smooth(clamp((cineT - 6.45) / 1.25, 0, 1));
+      curtain.position.y = -7.4 * drop;
+      curtain.position.x = 17.55;
+      stageSpot.intensity = 3.3 * drop;
+      stageSpotB.intensity = 2.2 * drop;
+      if (drop > 0.08) startSong();
+      if (drop >= 1) {
+        curtainDropped = true;
+        mode = "play";
+      }
     }
   }
 
@@ -1022,6 +1151,7 @@
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     var ctx = new Ctx();
+    if (ctx.state === "suspended") ctx.resume();
     var master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
@@ -1031,18 +1161,21 @@
     filter.connect(master);
     var oscA = ctx.createOscillator();
     oscA.type = "sine";
-    oscA.frequency.value = 52;
+    oscA.frequency.value = 98;
     var gA = ctx.createGain();
     gA.gain.value = 0.55;
     oscA.connect(gA);
     gA.connect(filter);
     var oscB = ctx.createOscillator();
     oscB.type = "sine";
-    oscB.frequency.value = 79;
+    oscB.frequency.value = 196;
     var gB = ctx.createGain();
-    gB.gain.value = 0.16;
+    gB.gain.value = 0.28;
     oscB.connect(gB);
     gB.connect(filter);
+    var music = ctx.createGain();
+    music.gain.value = 0.9;
+    music.connect(ctx.destination);
     var nbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     var nd = nbuf.getChannelData(0);
     for (var i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -1060,23 +1193,23 @@
     oscA.start();
     oscB.start();
     noise.start();
-    master.gain.linearRampToValueAtTime(0.04, ctx.currentTime + 0.8);
-    audio = { ctx: ctx, master: master, filter: filter, nGain: nGain, oscB: oscB };
+    master.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.6);
+    audio = { ctx: ctx, master: master, music: music, filter: filter, nGain: nGain, oscB: oscB };
   }
 
   function updateAudio(amount) {
     if (!audio) return;
     var t = audio.ctx.currentTime;
     if (songOn) {
-      audio.master.gain.setTargetAtTime(0.01, t, 0.35);
+      audio.master.gain.setTargetAtTime(0.04, t, 0.3);
       audio.nGain.gain.setTargetAtTime(0, t, 0.2);
       return;
     }
     var indoors = camera.position.z < ENTRANCE_Z;
-    audio.filter.frequency.setTargetAtTime(indoors ? 620 : 200 + amount * 140, t, 0.35);
-    audio.nGain.gain.setTargetAtTime(indoors ? 0.002 : amount * 0.045, t, 0.2);
-    audio.oscB.frequency.setTargetAtTime(76 + Math.sin(t * 0.17) * 2.5 + amount * 6, t, 0.4);
-    audio.master.gain.setTargetAtTime(indoors ? 0.05 : 0.038, t, 0.5);
+    audio.filter.frequency.setTargetAtTime(indoors ? 900 : 520 + amount * 180, t, 0.35);
+    audio.nGain.gain.setTargetAtTime(indoors ? 0.004 : amount * 0.05, t, 0.2);
+    audio.oscB.frequency.setTargetAtTime(196 + Math.sin(t * 0.17) * 3 + amount * 8, t, 0.4);
+    audio.master.gain.setTargetAtTime(indoors ? 0.18 : 0.14, t, 0.5);
   }
 
   window.addEventListener("keydown", function (e) {
@@ -1240,14 +1373,30 @@
     camera.rotation.z = roll;
 
     var now = performance.now() * 0.001;
-    var bi;
+    var bi, member, ph, energy;
     for (bi = 0; bi < band.length; bi++) {
-      band[bi].position.y = STAGE_H + Math.sin(now * 2.3 + band[bi].userData.phase) * 0.035;
+      member = band[bi];
+      ph = member.userData.phase || 0;
+      energy = songOn ? 1 : 0;
+      member.position.x = member.userData.homeX + Math.cos(now * 0.85 + ph) * energy * 0.45;
+      member.position.z = member.userData.homeZ + Math.sin(now * (0.95 + ph * 0.08)) * (0.06 + energy * 1.15);
+      member.position.y = STAGE_H + (energy ? Math.abs(Math.sin(now * 6.4 + ph)) * 0.12 : Math.sin(now * 1.3 + ph) * 0.015);
+      member.rotation.z = Math.sin(now * 2.4 + ph) * (0.03 + energy * 0.16);
+      if (member.userData.strum) {
+        var strum = energy ? Math.sin(now * 16 + ph) : 0;
+        member.userData.strum.rotation.x = -0.2 + strum * 1.15;
+        member.userData.hold.rotation.x = -0.95;
+        member.userData.hold.rotation.z = 0.45;
+        member.userData.guitar.rotation.z = strum * 0.16;
+        member.userData.guitar.position.y = strum * 0.03;
+      }
     }
     if (songOn) {
-      var hit = Math.pow(Math.max(0, Math.sin(now * Math.PI / 0.24)), 2);
-      drumSticks[0].position.x = -0.32 + hit * 0.2;
-      drumSticks[1].position.x = 0.32 - hit * 0.2;
+      var down = Math.sin(now * 13) > 0;
+      drumSticks[0].rotation.z = 0.15;
+      drumSticks[1].rotation.z = -0.15;
+      drumSticks[0].rotation.x = down ? 1.2 : 0.15;
+      drumSticks[1].rotation.x = down ? 0.15 : 1.2;
     }
 
     updateAudio(threat);
