@@ -50,6 +50,19 @@
     z-index: 6;
   }
   body.locked #hint, body.touch #hint { display: none; }
+  #say {
+    display: none;
+    position: fixed;
+    left: 8%;
+    right: 8%;
+    bottom: 12vh;
+    text-align: center;
+    color: #f3efe6;
+    font: 22px/1.35 system-ui, sans-serif;
+    text-shadow: 0 1px 8px #000;
+    pointer-events: none;
+    z-index: 6;
+  }
   #stick {
     display: none;
     position: fixed;
@@ -80,6 +93,7 @@
 <canvas id="grain"></canvas>
 <div id="vignette"></div>
 <div id="hint">Klick</div>
+<div id="say"></div>
 <div id="stick" aria-hidden="true"><div id="knob"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -843,6 +857,9 @@
   var songEl = null;
   var threat = 0;
   var hear = 0;
+  var lookLocked = false;
+  var saidBeer = false;
+  var sayEl = document.getElementById("say");
   var walkT = 0;
   var moving = false;
   var sprinting = false;
@@ -1043,6 +1060,7 @@
         person.beer.position.set(0.34, -0.36, -0.82);
         person.beer.rotation.set(0.25, 0, -0.12);
         beerState = 2;
+        sayEl.style.display = "none";
       }
     }
 
@@ -1262,24 +1280,11 @@
     lfoDepth.gain.value = 0;
     lfo.connect(lfoDepth);
     lfoDepth.connect(nGain.gain);
-    var breathNoise = ctx.createBufferSource();
-    breathNoise.buffer = nbuf;
-    breathNoise.loop = true;
-    var breathFilter = ctx.createBiquadFilter();
-    breathFilter.type = "bandpass";
-    breathFilter.frequency.value = 980;
-    breathFilter.Q.value = 0.7;
-    var breathGain = ctx.createGain();
-    breathGain.gain.value = 0;
-    breathNoise.connect(breathFilter);
-    breathFilter.connect(breathGain);
-    breathGain.connect(ctx.destination);
     oscA.start();
     oscB.start();
     oscC.start();
     noise.start();
     lfo.start();
-    breathNoise.start();
     master.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.6);
     audio = {
       ctx: ctx,
@@ -1294,40 +1299,59 @@
       scare: scare,
       lfo: lfo,
       lfoDepth: lfoDepth,
-      breathFilter: breathFilter,
-      breathGain: breathGain
+      nextBreath: 0
     };
   }
 
+  function breathHalf(when, dur, loud, fromHz, toHz, rise) {
+    var src = noiseBurst(dur + 0.03);
+    var bp = audio.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 0.72;
+    bp.frequency.setValueAtTime(fromHz, when);
+    bp.frequency.linearRampToValueAtTime(toHz, when + dur);
+    var low = audio.ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 2400;
+    var g = audio.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, loud), when + rise);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    src.connect(bp);
+    bp.connect(low);
+    low.connect(g);
+    g.connect(audio.ctx.destination);
+    src.start(when);
+    src.stop(when + dur + 0.03);
+  }
+
   function updateBreath(amount) {
-    if (!audio || !audio.breathGain) return;
+    if (!audio) return;
+    var arena = camera.position.z < DOOR_Z - 0.2;
+    if (songOn || arena) return;
     var t = audio.ctx.currentTime;
-    if (songOn) {
-      audio.breathGain.gain.setTargetAtTime(0, t, 0.25);
-      return;
-    }
+    if (t < audio.nextBreath) return;
     var h = clamp(amount, 0, 1);
-    var cycleLen = 3.5 - h * 1.5 - (sprinting ? 0.8 : 0);
-    if (cycleLen < 1.15) cycleLen = 1.15;
-    var cycle = (performance.now() / 1000 / cycleLen) % 1;
-    var env = 0;
-    if (cycle < 0.4) env = Math.sin((cycle / 0.4) * Math.PI);
-    else if (cycle > 0.5 && cycle < 0.94) env = Math.sin(((cycle - 0.5) / 0.44) * Math.PI) * 0.82;
-    var loud = 0.16 + h * 0.28 + (sprinting ? 0.1 : 0);
-    audio.breathGain.gain.setTargetAtTime(env * loud, t, 0.025);
-    audio.breathFilter.frequency.setTargetAtTime(820 + h * 700 + (sprinting ? 280 : 0), t, 0.04);
+    var effort = clamp(h * 0.75 + (sprinting ? 0.55 : moving ? 0.12 : 0), 0, 1);
+    var inhale = 1.05 - effort * 0.32;
+    var pause = 0.16 - effort * 0.06;
+    var exhale = 1.35 - effort * 0.38;
+    var loud = 0.3 + effort * 0.28;
+    breathHalf(t, inhale, loud * 0.78, 480 + effort * 180, 1450 + effort * 350, inhale * 0.55);
+    breathHalf(t + inhale + pause, exhale, loud, 1280 + effort * 220, 420, 0.07);
+    audio.nextBreath = t + inhale + pause + exhale + (0.48 - effort * 0.2);
   }
 
   function updateAudio(amount) {
     if (!audio) return;
     var t = audio.ctx.currentTime;
-    var indoors = inHall(camera.position.x, camera.position.z) || camera.position.z < DOOR_Z - 0.2;
-    if (songOn || indoors) {
-      audio.master.gain.setTargetAtTime(songOn ? 0.04 : 0.1, t, 0.35);
-      audio.nGain.gain.setTargetAtTime(0, t, 0.25);
-      audio.scare.gain.setTargetAtTime(0, t, 0.25);
-      audio.lfoDepth.gain.setTargetAtTime(0, t, 0.2);
-      audio.filter.frequency.setTargetAtTime(songOn ? 420 : 700, t, 0.4);
+    var arena = camera.position.z < DOOR_Z - 0.2;
+    if (songOn || arena) {
+      audio.master.gain.setTargetAtTime(0, t, 0.12);
+      audio.nGain.gain.setTargetAtTime(0, t, 0.1);
+      audio.scare.gain.setTargetAtTime(0, t, 0.1);
+      audio.lfoDepth.gain.setTargetAtTime(0, t, 0.1);
+      audio.filter.frequency.setTargetAtTime(420, t, 0.4);
       audio.lfo.frequency.setTargetAtTime(0.4, t, 0.3);
       return;
     }
@@ -1365,7 +1389,7 @@
   });
   document.addEventListener("mousemove", function (e) {
     if (document.pointerLockElement !== renderer.domElement) return;
-    if (mode !== "play") return;
+    if (mode !== "play" || lookLocked) return;
     yaw -= e.movementX * 0.00215;
     pitch -= e.movementY * 0.00215;
     pitch = clamp(pitch, -1.15, 1.2);
@@ -1434,7 +1458,7 @@
     var s = touchById(e.touches, stickId);
     if (s) setStick(s);
     var l = touchById(e.touches, lookId);
-    if (l && mode === "play") {
+    if (l && mode === "play" && !lookLocked) {
       var dx = l.clientX - lookX;
       var dy = l.clientY - lookY;
       lookX = l.clientX;
@@ -1475,12 +1499,32 @@
     if (mode === "play") {
       updateMove(dt);
       if (!cineDone && doorHeldOpen && camera.position.z < DOOR_Z - 0.6) {
+        lookLocked = true;
+        if (!saidBeer) {
+          saidBeer = true;
+          sayEl.textContent = "there you are, i got you a beer!";
+          sayEl.style.display = "block";
+          if (window.speechSynthesis) {
+            var spoken = new SpeechSynthesisUtterance("there you are, i got you a beer!");
+            spoken.rate = 0.96;
+            spoken.pitch = 1;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(spoken);
+          }
+        }
         var cdx = camera.position.x - PERSON_X;
         var cdz = camera.position.z - PERSON_Z;
         if (cdx * cdx + cdz * cdz < 2.7 * 2.7) {
           cineDone = true;
           startCine();
         }
+      }
+      if (lookLocked && !cineDone) {
+        yaw = yawToward(camera.position.x, camera.position.z, PERSON_X, PERSON_Z);
+        var pdx = PERSON_X - camera.position.x;
+        var pdz = PERSON_Z - camera.position.z;
+        var pdist = Math.hypot(pdx, pdz) || 0.001;
+        pitch = clamp(Math.atan2(1.42 - EYE, pdist), -0.35, 0.15);
       }
       if (mode === "play") faceYaw(person.group, camera.position.x, camera.position.z);
     }
@@ -1492,14 +1536,18 @@
     var fdx = camera.position.x - figure.position.x;
     var fdz = camera.position.z - figure.position.z;
     var fdist = Math.hypot(fdx, fdz);
-    var safe = mode === "cine" || !figureAwake || inHall(camera.position.x, camera.position.z) || camera.position.z < DOOR_Z - 0.2;
+    var inArena = camera.position.z < DOOR_Z - 0.2;
+    var inPassage = inHall(camera.position.x, camera.position.z) && !inArena;
+    var safe = mode === "cine" || !figureAwake || inPassage || inArena;
     var seen = clamp((15 - fdist) / (15 - 2.2), 0, 1);
     var targetThreat = safe ? 0 : Math.pow(seen, 1.05);
-    threat += (targetThreat - threat) * Math.min(1, dt * (safe ? 6 : 2.2));
+    var fade = inPassage ? 0.38 : (safe ? 1.4 : 2.2);
+    threat += (targetThreat - threat) * Math.min(1, dt * fade);
     var hearRaw = clamp((17 - fdist) / (17 - 2.3), 0, 1);
-    var targetHear = safe ? 0 : Math.pow(hearRaw, 1.2);
-    var hearRate = targetHear < hear ? 5 : 1.4;
-    hear += (targetHear - hear) * Math.min(1, dt * hearRate);
+    var targetHear = (safe || inArena) ? 0 : Math.pow(hearRaw, 1.2);
+    var hearRate = inPassage ? 0.32 : (targetHear < hear ? 5 : 1.4);
+    if (inArena) hear = 0;
+    else hear += (targetHear - hear) * Math.min(1, dt * hearRate);
 
     var bob = moving && mode === "play" ? Math.sin(walkT * 10) * (sprinting ? 0.05 : 0.03) : 0;
     var roll = mode === "play" ? (Math.random() - 0.5) * threat * threat * 0.025 : 0;
