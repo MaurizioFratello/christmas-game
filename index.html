@@ -1188,16 +1188,16 @@
     }
     var img = gctx.createImageData(w, h);
     var d = img.data;
-    var density = 0.1 + amount * 0.28;
+    var density = 0.1 + amount * 0.4;
     var i, n;
     for (i = 0; i < d.length; i += 4) {
       if (Math.random() > density) continue;
       n = Math.random();
       d[i] = d[i + 1] = d[i + 2] = 190 + n * 65;
-      d[i + 3] = 22 + amount * 55 + n * 18;
+      d[i + 3] = 22 + amount * 70 + n * 18;
     }
     gctx.putImageData(img, 0, 0);
-    grain.style.opacity = String(0.14 + amount * 0.28);
+    grain.style.opacity = String(0.14 + amount * 0.4);
   }
 
   var audio = null;
@@ -1262,11 +1262,24 @@
     lfoDepth.gain.value = 0;
     lfo.connect(lfoDepth);
     lfoDepth.connect(nGain.gain);
+    var breathNoise = ctx.createBufferSource();
+    breathNoise.buffer = nbuf;
+    breathNoise.loop = true;
+    var breathFilter = ctx.createBiquadFilter();
+    breathFilter.type = "bandpass";
+    breathFilter.frequency.value = 980;
+    breathFilter.Q.value = 0.7;
+    var breathGain = ctx.createGain();
+    breathGain.gain.value = 0;
+    breathNoise.connect(breathFilter);
+    breathFilter.connect(breathGain);
+    breathGain.connect(ctx.destination);
     oscA.start();
     oscB.start();
     oscC.start();
     noise.start();
     lfo.start();
+    breathNoise.start();
     master.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.6);
     audio = {
       ctx: ctx,
@@ -1280,8 +1293,29 @@
       oscC: oscC,
       scare: scare,
       lfo: lfo,
-      lfoDepth: lfoDepth
+      lfoDepth: lfoDepth,
+      breathFilter: breathFilter,
+      breathGain: breathGain
     };
+  }
+
+  function updateBreath(amount) {
+    if (!audio || !audio.breathGain) return;
+    var t = audio.ctx.currentTime;
+    if (songOn) {
+      audio.breathGain.gain.setTargetAtTime(0, t, 0.25);
+      return;
+    }
+    var h = clamp(amount, 0, 1);
+    var cycleLen = 3.5 - h * 1.5 - (sprinting ? 0.8 : 0);
+    if (cycleLen < 1.15) cycleLen = 1.15;
+    var cycle = (performance.now() / 1000 / cycleLen) % 1;
+    var env = 0;
+    if (cycle < 0.4) env = Math.sin((cycle / 0.4) * Math.PI);
+    else if (cycle > 0.5 && cycle < 0.94) env = Math.sin(((cycle - 0.5) / 0.44) * Math.PI) * 0.82;
+    var loud = 0.16 + h * 0.28 + (sprinting ? 0.1 : 0);
+    audio.breathGain.gain.setTargetAtTime(env * loud, t, 0.025);
+    audio.breathFilter.frequency.setTargetAtTime(820 + h * 700 + (sprinting ? 280 : 0), t, 0.04);
   }
 
   function updateAudio(amount) {
@@ -1459,8 +1493,8 @@
     var fdz = camera.position.z - figure.position.z;
     var fdist = Math.hypot(fdx, fdz);
     var safe = mode === "cine" || !figureAwake || inHall(camera.position.x, camera.position.z) || camera.position.z < DOOR_Z - 0.2;
-    var close = clamp((5.6 - fdist) / (5.6 - 2.15), 0, 1);
-    var targetThreat = safe ? 0 : close * close;
+    var seen = clamp((15 - fdist) / (15 - 2.2), 0, 1);
+    var targetThreat = safe ? 0 : Math.pow(seen, 1.05);
     threat += (targetThreat - threat) * Math.min(1, dt * (safe ? 6 : 2.2));
     var hearRaw = clamp((17 - fdist) / (17 - 2.3), 0, 1);
     var targetHear = safe ? 0 : Math.pow(hearRaw, 1.2);
@@ -1502,6 +1536,7 @@
     }
 
     updateAudio(hear);
+    updateBreath(hear);
     drawGrain(threat);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
