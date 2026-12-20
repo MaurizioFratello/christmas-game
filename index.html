@@ -323,9 +323,9 @@
   fillBox(-3.3, 4.8, -38.6, -37.2, 3.55, "#3a4354", false);
   fillBox(-3.3, -1.5, DOOR_Z + 0.5, -41.4, 3.55, "#3a4354", false);
   fillBox(1.5, 3.3, DOOR_Z + 0.5, -41.4, 3.55, "#3a4354", false);
-  fillBox(-7.6, -3.3, DOOR_Z - 0.4, ENTRANCE_Z + 0.2, 4.3, "#2c3442", false);
-  fillBox(3.3, 16.2, DOOR_Z - 0.4, -41.4, 4.3, "#2c3442", false);
-  fillBox(11.3, 16.2, -41.4, -18.6, 4.3, "#2c3442", false);
+  fillBox(-7.6, -3.3, DOOR_Z - 0.4, ENTRANCE_Z + 0.2, 12, "#2c3442", false);
+  fillBox(3.3, 16.2, DOOR_Z - 0.4, -41.4, 12, "#2c3442", false);
+  fillBox(11.3, 16.2, -41.4, -18.6, 12, "#2c3442", false);
 
   function seatRow(x0, x1, z0, z1, y, color) {
     var s = 1.55;
@@ -352,7 +352,12 @@
     }
   }
   addSolid(17.8, 26.4, -66.8, -55.2);
-  fillBox(24.6, 25.8, -66.4, -55.6, 6.2, "#1a1e28", false);
+  fillBox(24.6, 25.8, -66.4, -55.6, 9.4, "#1a1e28", false);
+  fillBox(-23.6, -22.2, -92.4, -50.2, 12, "#2c3442", false);
+  fillBox(26.6, 28.0, -92.4, -50.2, 12, "#2c3442", false);
+  fillBox(-23.6, 28.0, -93.6, -92.2, 12, "#2c3442", false);
+  fillBox(-23.6, -1.55, -51.6, -50.2, 12, "#2c3442", false);
+  fillBox(1.55, 28.0, -51.6, -50.2, 12, "#2c3442", false);
 
   function pole(px, pz) {
     addBox(world, px, 2.4, pz, 0.28, 4.6, 0.28, "#2c2e36");
@@ -456,9 +461,9 @@
       z += step;
     }
   }
-  blitLine("OASIS", 24.2, 4.55, BAND_AIM_Z, 0.34, "#f7f4ee");
-  blitLine("MUNICH", 24.2, 3.35, BAND_AIM_Z, 0.22, "#d5dee8");
-  blitLine("JULY 2ND", 24.2, 2.45, BAND_AIM_Z, 0.18, "#f0d78c");
+  blitLine("OASIS", 24.2, 7.15, BAND_AIM_Z, 0.34, "#f7f4ee");
+  blitLine("MUNICH", 24.2, 5.95, BAND_AIM_Z, 0.22, "#d5dee8");
+  blitLine("JULY 2ND", 24.2, 5.05, BAND_AIM_Z, 0.18, "#f0d78c");
 
   function addTree(tx, tz, trunksHigh) {
     var s = 0.78;
@@ -772,7 +777,7 @@
     var cloth = ["#7c2434", "#5e1828", "#8c3040"];
     var col, row;
     for (col = 0; col < 10; col++) {
-      for (row = 0; row < 8; row++) {
+      for (row = 0; row < 14; row++) {
         addBox(
           dst,
           0,
@@ -1079,7 +1084,7 @@
 
     if (stickBeat >= 4 && cineT > 6.45) {
       var drop = smooth(clamp((cineT - 6.45) / 1.25, 0, 1));
-      curtain.position.y = -7.4 * drop;
+      curtain.position.y = -11.2 * drop;
       curtain.position.x = 17.55;
       stageSpot.intensity = 3.3 * drop;
       stageSpotB.intensity = 2.2 * drop;
