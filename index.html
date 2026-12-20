@@ -27,14 +27,14 @@
     height: 100%;
     pointer-events: none;
     z-index: 4;
-    image-rendering: pixelated;
+    image-rendering: auto;
   }
   #vignette {
     position: fixed;
     inset: 0;
     pointer-events: none;
     z-index: 3;
-    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.72) 100%);
+    background: radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,0.42) 100%);
   }
   #hint {
     position: fixed;
@@ -50,6 +50,19 @@
     z-index: 6;
   }
   body.locked #hint, body.touch #hint { display: none; }
+  #say {
+    display: none;
+    position: fixed;
+    left: 8%;
+    right: 8%;
+    bottom: 12vh;
+    text-align: center;
+    color: #f3efe6;
+    font: 22px/1.35 system-ui, sans-serif;
+    text-shadow: 0 1px 8px #000;
+    pointer-events: none;
+    z-index: 6;
+  }
   #stick {
     display: none;
     position: fixed;
@@ -80,6 +93,7 @@
 <canvas id="grain"></canvas>
 <div id="vignette"></div>
 <div id="hint">Klick</div>
+<div id="say"></div>
 <div id="stick" aria-hidden="true"><div id="knob"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -89,25 +103,31 @@
     return;
   }
 
-  var START_Z = 5.4;
-  var FIG_X = 0.95;
-  var FIG_Z = -3.7;
-  var DOOR_Z = -31.45;
-  var PERSON_X = -0.35;
-  var PERSON_Z = -40.6;
-  var STAGE_H = 0.8;
-  var BAND_AIM_X = 5.7;
-  var BAND_AIM_Z = -39.4;
+  var START_X = -14;
+  var START_Z = 20;
+  var ENTRANCE_Z = -6;
+  var BEND_Z = -22;
+  var JOG_X = 8;
+  var RETURN_Z = -40;
+  var DOOR_Z = -50;
+  var PERSON_X = 0.4;
+  var PERSON_Z = -63;
+  var STAGE_H = 1.15;
+  var BAND_AIM_X = 18.6;
+  var BAND_AIM_Z = -61;
   var EYE = 1.62;
   var WALK = 2.7;
+  var SPRINT = 5.4;
+  // Empty string plays a generated stand-in. Set this to a file name to use a real track later.
+  var SONG_SRC = "";
 
   var scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
-  scene.fog = new THREE.FogExp2(0x000000, 0.052);
+  scene.fog = new THREE.FogExp2(0x000000, 0.032);
 
-  var camera = new THREE.PerspectiveCamera(70, 1, 0.06, 80);
+  var camera = new THREE.PerspectiveCamera(70, 1, 0.06, 160);
   camera.rotation.order = "YXZ";
-  camera.position.set(0, EYE, START_Z);
+  camera.position.set(START_X, EYE, START_Z);
 
   var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -116,34 +136,46 @@
   renderer.domElement.className = "view";
   document.body.appendChild(renderer.domElement);
 
-  var amb = new THREE.AmbientLight(0xb7c0ce, 0.055);
+  var amb = new THREE.AmbientLight(0x9aa3b0, 0.045);
   scene.add(amb);
 
-  var flash = new THREE.SpotLight(0xfff1dc, 4.2, 22, 0.55, 0.48, 1);
+  var flash = new THREE.SpotLight(0xfff3e0, 2.35, 28, 0.62, 0.45, 1);
   flash.position.set(0, 0, 0);
   flash.target.position.set(0, 0.04, -1);
   camera.add(flash);
   camera.add(flash.target);
   scene.add(camera);
 
-  var fill = new THREE.PointLight(0xffe2c0, 0.55, 4.2, 2);
+  var fill = new THREE.PointLight(0xffe2c0, 0.55, 5.5, 2);
   fill.position.set(0, -0.15, -0.2);
   camera.add(fill);
 
-  var stageSpot = new THREE.SpotLight(0xf3f6ff, 3.4, 16, 0.85, 0.35, 1);
-  stageSpot.position.set(1.4, 3.45, -36.2);
-  stageSpot.target.position.set(BAND_AIM_X, 1.5, BAND_AIM_Z);
+  var stageSpot = new THREE.SpotLight(0xf4f7ff, 0, 22, 0.85, 0.35, 1);
+  stageSpot.position.set(8, 6.4, -61);
+  stageSpot.target.position.set(21, 2.4, -61);
   scene.add(stageSpot);
   scene.add(stageSpot.target);
 
-  var stageSpotB = new THREE.SpotLight(0xfff4e2, 2.2, 14, 0.7, 0.4, 1);
-  stageSpotB.position.set(2.2, 3.3, -43.4);
-  stageSpotB.target.position.set(6.1, 1.3, -40.2);
+  var stageSpotB = new THREE.SpotLight(0xfff4e2, 0, 18, 0.7, 0.4, 1);
+  stageSpotB.position.set(9, 5.6, -57);
+  stageSpotB.target.position.set(21, 2.0, -58);
   scene.add(stageSpotB);
   scene.add(stageSpotB.target);
 
-  var personLight = new THREE.PointLight(0xfff6ea, 1.35, 11, 2);
-  personLight.position.set(0.4, 2.7, -36.8);
+  var pitchLight = new THREE.SpotLight(0xe8eef8, 2.6, 42, 0.72, 0.4, 1);
+  pitchLight.position.set(0, 12, -56);
+  pitchLight.target.position.set(0, 0, -78);
+  scene.add(pitchLight);
+  scene.add(pitchLight.target);
+
+  var pitchLightB = new THREE.SpotLight(0xfff6ea, 1.6, 26, 0.8, 0.5, 1);
+  pitchLightB.position.set(2, 7, -56);
+  pitchLightB.target.position.set(PERSON_X, 1, PERSON_Z);
+  scene.add(pitchLightB);
+  scene.add(pitchLightB.target);
+
+  var personLight = new THREE.PointLight(0xfff6ea, 1.35, 14, 2);
+  personLight.position.set(PERSON_X, 3.2, PERSON_Z + 2);
   scene.add(personLight);
 
   var boxCache = {};
@@ -245,81 +277,156 @@
     }
   }
 
-  var ix, iz, x, z, h, inRoom, onStage, inHall;
-  for (ix = -16; ix <= 15; ix++) {
-    for (iz = -46; iz <= 11; iz++) {
-      x = ix * 1.02;
-      z = iz * 1.02;
-      inRoom = x > -3.5 && x < 8.6 && z < -31.3 && z > -45.6;
-      onStage = x > 3.45 && x < 8.35 && z < -34.9 && z > -44.1;
-      inHall = Math.abs(x) < 1.55 && z < -15.2 && z > -31.7;
+  function inHall(px, pz) {
+    var leg1 = Math.abs(px) < 1.7 && pz <= ENTRANCE_Z + 0.4 && pz >= BEND_Z - 1.5;
+    var leg2 = px >= 1.2 && px <= JOG_X + 1.7 && pz <= BEND_Z + 1.7 && pz >= BEND_Z - 1.7;
+    var leg3 = px >= JOG_X - 1.7 && px <= JOG_X + 1.7 && pz <= BEND_Z + 0.6 && pz >= RETURN_Z - 1.5;
+    var leg4 = px >= -1.7 && px <= JOG_X + 1.7 && pz <= RETURN_Z + 1.7 && pz >= RETURN_Z - 1.7;
+    var leg5 = Math.abs(px) < 1.7 && pz <= RETURN_Z + 0.6 && pz >= DOOR_Z - 0.5;
+    return leg1 || leg2 || leg3 || leg4 || leg5;
+  }
+
+  var ix, iz, x, z, h, onPitch, onStage, onHall;
+  var gx, gz;
+  for (gx = -26; gx <= 26; gx += 1.45) {
+    for (gz = -92; gz <= 48; gz += 1.45) {
+      x = gx;
+      z = gz;
+      onPitch = z < DOOR_Z - 0.8 && z > -88 && x > -18 && x < 28;
+      onStage = x > 17.2 && x < 27 && z < -54.8 && z > -67.2;
+      onHall = inHall(x, z);
       if (onStage) continue;
-      var color = "#3c342c";
-      var shade = 0.75 + hash(ix * 19 + iz * 3) * 0.4;
-      if (inRoom) {
-        color = hash(ix * 5 + iz) > 0.7 ? "#1a5534" : "#123f28";
-        shade = 0.92 + hash(ix - iz) * 0.16;
-      } else if (inHall) {
-        color = "#12141a";
+      var color = "#5c4638";
+      var shade = 0.9 + hash(gx * 19 + gz * 3) * 0.18;
+      if (onPitch) {
+        color = hash(gx * 5 + gz) > 0.72 ? "#1e6238" : "#164c2c";
+        shade = 0.94 + hash(gx - gz) * 0.12;
+      } else if (onHall) {
+        color = "#323844";
         shade = 1;
       }
-      addBox(world, x, -0.5, z, 0.98, 1.0, 0.98, color, shade);
+      addBox(world, x, -0.5, z, 1.36, 1.0, 1.36, color, shade);
     }
   }
 
-  fillBox(-2.55, -1.42, -31.15, -15.6, 3.55, "#1e222b", false);
-  fillBox(1.42, 2.55, -31.15, -15.6, 3.55, "#1e222b", false);
-  fillBox(-4.35, -1.42, -16.85, -15.6, 4.05, "#191d26", false);
-  fillBox(1.42, 4.35, -16.85, -15.6, 4.05, "#191d26", false);
-  fillBox(-3.55, -1.55, -32.2, -31.15, 4.0, "#22262e", false);
-  fillBox(1.55, 9.15, -32.2, -31.15, 4.0, "#22262e", false);
-  fillBox(-3.55, 9.15, -46.35, -45.5, 4.0, "#22262e", false);
-  fillBox(-3.55, -2.7, -45.5, -31.15, 4.0, "#22262e", false);
-  fillBox(8.5, 9.15, -45.5, -32.15, 4.15, "#2c3344", true);
+  fillBox(-5.2, -1.45, ENTRANCE_Z - 1.3, ENTRANCE_Z + 0.15, 4.15, "#343c4c", false);
+  fillBox(1.45, 5.2, ENTRANCE_Z - 1.3, ENTRANCE_Z + 0.15, 4.15, "#343c4c", false);
+  fillBox(-3.3, -1.5, -23.6, ENTRANCE_Z, 3.55, "#3a4354", false);
+  fillBox(1.5, 3.3, -20.2, ENTRANCE_Z, 3.55, "#3a4354", false);
+  fillBox(-3.3, 1.5, -25.2, -23.6, 3.55, "#3a4354", false);
+  fillBox(1.5, 6.4, -25.2, -23.6, 3.55, "#3a4354", false);
+  fillBox(3.3, 11.3, -20.2, -18.8, 3.55, "#3a4354", false);
+  fillBox(4.8, 6.4, -38.6, -23.6, 3.55, "#3a4354", false);
+  fillBox(9.6, 11.3, -43.2, -18.8, 3.55, "#3a4354", false);
+  fillBox(-3.3, -1.5, -43.2, -41.4, 3.55, "#3a4354", false);
+  fillBox(1.5, 11.3, -43.2, -41.4, 3.55, "#3a4354", false);
+  fillBox(-3.3, 4.8, -38.6, -37.2, 3.55, "#3a4354", false);
+  fillBox(-3.3, -1.5, DOOR_Z + 0.5, -41.4, 3.55, "#3a4354", false);
+  fillBox(1.5, 3.3, DOOR_Z + 0.5, -41.4, 3.55, "#3a4354", false);
+  fillBox(-7.6, -3.3, DOOR_Z - 0.4, ENTRANCE_Z + 0.2, 12, "#2c3442", false);
+  fillBox(3.3, 16.2, DOOR_Z - 0.4, -41.4, 12, "#2c3442", false);
+  fillBox(11.3, 16.2, -41.4, -18.6, 12, "#2c3442", false);
 
-  for (x = -1.15; x <= 1.15; x += 0.85) {
-    addBox(world, x, 3.25, -15.7, 0.78, 0.55, 0.62, "#191d26");
+  function seatRow(x0, x1, z0, z1, y, color) {
+    var s = 1.55;
+    var sx, sz;
+    for (sx = x0; sx < x1 - 0.2; sx += s) {
+      for (sz = z0; sz < z1 - 0.2; sz += s) {
+        addBox(world, sx + s * 0.5, y, sz + s * 0.5, s * 0.9, 0.72, s * 0.9, color);
+      }
+    }
+    addSolid(Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1));
   }
-  for (x = -1.2; x <= 1.2; x += 0.85) {
-    for (z = -30.6; z <= -16.2; z += 0.85) {
-      addBox(world, x, 3.22, z, 0.78, 0.36, 0.78, "#101218");
+  seatRow(-16, -11, -80, -54, 0.7, "#2c3648");
+  seatRow(-20, -15.2, -80, -54, 1.7, "#243044");
+  seatRow(-22, -18.5, -78, -56, 2.7, "#1c2636");
+  seatRow(-14, 10, -82, -76, 0.7, "#2c3648");
+  seatRow(-16, 12, -86, -80.5, 1.75, "#243044");
+  seatRow(-16, 12, -90, -85, 2.8, "#1c2636");
+  seatRow(-18, -1.7, -53.2, -50.8, 0.7, "#2a3344");
+  seatRow(1.7, 10, -53.2, -50.8, 0.7, "#2a3344");
+
+  for (x = 18.4; x <= 25.6; x += 1.5) {
+    for (z = -66.2; z <= -56; z += 1.5) {
+      addBox(world, x, 0.55, z, 1.4, 1.15, 1.4, "#2a2c34");
     }
   }
-
-  for (x = 3.55; x <= 8.2; x += 0.88) {
-    for (z = -43.7; z <= -35.2; z += 0.88) {
-      addBox(world, x, 0.4, z, 0.8, 0.8, 0.8, "#2a2c34");
-    }
-  }
-  addSolid(3.4, 8.45, -44.0, -34.9);
+  addSolid(17.8, 26.4, -66.8, -55.2);
+  fillBox(24.6, 25.8, -66.4, -55.6, 9.4, "#1a1e28", false);
+  fillBox(-23.6, -22.2, -92.4, -50.2, 12, "#2c3442", false);
+  fillBox(26.6, 28.0, -92.4, -50.2, 12, "#2c3442", false);
+  fillBox(-23.6, 28.0, -93.6, -92.2, 12, "#2c3442", false);
+  fillBox(-23.6, -1.55, -51.6, -50.2, 12, "#2c3442", false);
+  fillBox(1.55, 28.0, -51.6, -50.2, 12, "#2c3442", false);
 
   function pole(px, pz) {
-    addBox(world, px, 1.55, pz, 0.2, 3.1, 0.2, "#2c2e36");
-    addBox(world, px, 3.15, pz, 0.38, 0.2, 0.38, "#f4f1e8");
+    addBox(world, px, 2.4, pz, 0.28, 4.6, 0.28, "#2c2e36");
+    addBox(world, px, 4.8, pz, 0.55, 0.28, 0.55, "#f4f1e8");
   }
-  pole(3.15, -35.6);
-  pole(3.15, -43.0);
+  pole(-8, -56);
+  pole(6, -56);
+  pole(-8, -82);
+  pole(8, -82);
 
-  function addArrow(ax, ay, az) {
-    var s = 0.38;
-    var c = "#f7f3ea";
-    var tip = az - 1.35;
-    addBox(world, ax, ay, tip, s, s, s, c);
-    addBox(world, ax, ay + 0.46, tip + 0.46, s, s, s, c);
-    addBox(world, ax, ay - 0.46, tip + 0.46, s, s, s, c);
-    addBox(world, ax, ay + 0.92, tip + 0.92, s, s, s, c);
-    addBox(world, ax, ay - 0.92, tip + 0.92, s, s, s, c);
-    addBox(world, ax, ay, tip + 0.85, s, s, 0.7, c);
-    addBox(world, ax, ay, tip + 1.45, s, s, 0.7, c);
+  function hallCeiling(x0, x1, z0, z1) {
+    var cx, cz;
+    for (cx = x0; cx <= x1; cx += 1.2) {
+      for (cz = z0; cz <= z1; cz += 1.2) {
+        addBox(world, cx, 3.25, cz, 1.1, 0.4, 1.1, "#101218");
+      }
+    }
   }
-  addArrow(1.12, 1.7, -19.2);
-  addArrow(-1.12, 1.7, -24.6);
+  hallCeiling(-1.1, 1.1, -22, ENTRANCE_Z);
+  hallCeiling(1.2, 9.2, -23.6, -20.4);
+  hallCeiling(6.6, 9.4, -40, -22);
+  hallCeiling(-1.1, 8.2, -41.4, -38.6);
+  hallCeiling(-1.1, 1.1, DOOR_Z + 1.2, -38.5);
+  for (x = -1.2; x <= 1.2; x += 1.1) {
+    addBox(world, x, 3.35, ENTRANCE_Z + 0.2, 0.9, 0.6, 0.7, "#191d26");
+  }
+
+  function addArrowZ(ax, az) {
+    var y = 0.08;
+    var s = 0.34;
+    var c = "#f7f3ea";
+    addBox(world, ax, y, az, s, 0.12, 0.7, c);
+    addBox(world, ax + 0.62, y, az + 0.85, s, 0.12, s, c);
+    addBox(world, ax - 0.62, y, az + 0.85, s, 0.12, s, c);
+    addBox(world, ax + 1.15, y, az + 1.7, s, 0.12, s, c);
+    addBox(world, ax - 1.15, y, az + 1.7, s, 0.12, s, c);
+  }
+  function addArrowX(ax, az, sign) {
+    var y = 0.08;
+    var s = 0.34;
+    var c = "#f7f3ea";
+    var tip = ax + sign * 1.4;
+    addBox(world, tip, y, az, 0.7, 0.12, s, c);
+    addBox(world, tip - sign * 0.85, y, az + 0.62, s, 0.12, s, c);
+    addBox(world, tip - sign * 0.85, y, az - 0.62, s, 0.12, s, c);
+    addBox(world, tip - sign * 1.7, y, az + 1.1, s, 0.12, s, c);
+    addBox(world, tip - sign * 1.7, y, az - 1.1, s, 0.12, s, c);
+  }
+  addArrowZ(0, -14);
+  addArrowX(4.2, -22, 1);
+  addArrowZ(JOG_X, -31);
+  addArrowX(4, RETURN_Z, -1);
+  addArrowZ(0, -45);
 
   var FONT = {
     O: [".###.", "#...#", "#...#", "#...#", ".###."],
     A: [".###.", "#...#", "#####", "#...#", "#...#"],
     S: ["#####", "#....", "#####", "....#", "#####"],
-    I: ["#####", "..#..", "..#..", "..#..", "#####"]
+    I: ["#####", "..#..", "..#..", "..#..", "#####"],
+    M: ["#...#", "##.##", "#.#.#", "#...#", "#...#"],
+    U: ["#...#", "#...#", "#...#", "#...#", ".###."],
+    N: ["#...#", "##..#", "#.#.#", "#..##", "#...#"],
+    C: [".###.", "#....", "#....", "#....", ".###."],
+    H: ["#...#", "#...#", "#####", "#...#", "#...#"],
+    J: ["..###", "...#.", "...#.", "#..#.", ".##.."],
+    L: ["#....", "#....", "#....", "#....", "#####"],
+    Y: ["#...#", ".#.#.", "..#..", "..#..", "..#.."],
+    "2": [".###.", "#...#", "..##.", ".#...", "#####"],
+    D: ["####.", "#...#", "#...#", "#...#", "####."]
   };
 
   function blitWall(glyph, wx, yBase, zCenter, p, color) {
@@ -344,22 +451,27 @@
     }
   }
 
-  var letters = ["O", "A", "S", "I", "S"];
-  var lp = 0.15;
-  var span = 5 * lp + 0.2;
-  var zWord = BAND_AIM_Z - ((letters.length - 1) * span) / 2;
-  for (ix = 0; ix < letters.length; ix++) {
-    blitWall(letters[ix], 8.28, 2.35, zWord, lp, "#f3f0e7");
-    zWord += span;
+  function blitLine(text, wx, yBase, zCenter, p, color) {
+    var gap = p * 0.85;
+    var step = 5 * p + gap;
+    var z = zCenter - ((text.length - 1) * step) / 2;
+    var i;
+    for (i = 0; i < text.length; i++) {
+      if (text.charAt(i) !== " ") blitWall(text.charAt(i), wx, yBase, z, p, color);
+      z += step;
+    }
   }
+  blitLine("OASIS", 24.2, 7.15, BAND_AIM_Z, 0.34, "#f7f4ee");
+  blitLine("MUNICH", 24.2, 5.95, BAND_AIM_Z, 0.22, "#d5dee8");
+  blitLine("JULY 2ND", 24.2, 5.05, BAND_AIM_Z, 0.18, "#f0d78c");
 
   function addTree(tx, tz, trunksHigh) {
     var s = 0.78;
     var step = 0.84;
     var i, iy, lx, lz;
-    var leaf = hash(tx * 9 + tz) > 0.5 ? "#1b4a2e" : "#143c28";
+    var leaf = hash(tx * 9 + tz) > 0.5 ? "#247044" : "#1c5a36";
     for (i = 0; i < trunksHigh; i++) {
-      addBox(world, tx, 0.28 + i * step, tz, s * 0.7, s, s * 0.7, i % 2 ? "#6a4930" : "#593d28");
+      addBox(world, tx, 0.28 + i * step, tz, s * 0.7, s, s * 0.7, i % 2 ? "#7a5438" : "#68462e");
     }
     var top = 0.28 + trunksHigh * step;
     var cs = 0.8;
@@ -384,43 +496,39 @@
     trunks.push({ x: tx, z: tz, r: 0.46 });
   }
 
+  function treeOk(tx, tz) {
+    var dx = tx - START_X;
+    var dz = tz - START_Z;
+    if (dx * dx + dz * dz < 16) return false;
+    dx = tx - 16;
+    dz = tz - 38;
+    if (dx * dx + dz * dz < 9) return false;
+    if (Math.abs(tx) < 4.2 && tz > ENTRANCE_Z - 1 && tz < ENTRANCE_Z + 7) return false;
+    if (tz < ENTRANCE_Z + 2 && tx > -8 && tx < 14) return false;
+    if (inHall(tx, tz)) return false;
+    return true;
+  }
   var handTrees = [
-    [-2.55, -3.5, 4],
-    [3.7, -4.1, 5],
-    [-3.5, -8.4, 4],
-    [4.6, -8.6, 5],
-    [2.35, -8.2, 4],
-    [-4.3, 1.4, 3],
-    [4.15, 2.2, 4],
-    [-3.8, 6.4, 4],
-    [4.0, 7.0, 3],
-    [-6.6, -1.1, 5],
-    [6.4, -1.6, 4],
-    [-5.6, -11.2, 4],
-    [6.0, -11.4, 5],
-    [-3.1, -13.2, 3],
-    [3.5, -13.0, 4],
-    [7.6, 4.6, 5],
-    [-8.1, 3.2, 4],
-    [8.4, -6.2, 4],
-    [-7.4, -6.6, 5],
-    [2.6, 8.6, 3],
-    [-2.7, 9.1, 4]
+    [0.4, 16, 5], [-1.2, 10, 4], [1.6, 24, 5],
+    [-10.2, 13.2, 5], [-7.4, 8.4, 4], [-4.6, 3.6, 5],
+    [-18, 18, 4], [-16, 26, 5], [-20, 12, 4],
+    [-8, 28, 4], [6, 18, 5], [10, 8, 4],
+    [-12, 4, 5], [4, 32, 4], [-2, 36, 5],
+    [14, 22, 4], [-6, 40, 3], [8, 42, 4]
   ];
   for (ix = 0; ix < handTrees.length; ix++) {
+    if (!treeOk(handTrees[ix][0], handTrees[ix][1])) continue;
     addTree(handTrees[ix][0], handTrees[ix][1], handTrees[ix][2]);
   }
-  for (ix = 0; ix < 16; ix++) {
-    x = (hash(ix + 2.2) * 2 - 1) * 13;
-    z = -13 + hash(ix + 21) * 22;
-    if (Math.abs(x) < 2.1 && z > -15 && z < 10) continue;
-    if (z < -14 && Math.abs(x) < 5.2) continue;
-    if (x > -4.8 && x < 10 && z < -14.5 && z > -47) continue;
+  for (ix = 0; ix < 70; ix++) {
+    x = (hash(ix + 2.2) * 2 - 1) * 22;
+    z = -2 + hash(ix + 21) * 46;
+    if (!treeOk(x, z)) continue;
     var near = false;
     for (iz = 0; iz < trunks.length; iz++) {
-      var dx = trunks[iz].x - x;
-      var dz = trunks[iz].z - z;
-      if (dx * dx + dz * dz < 7) near = true;
+      var tdx = trunks[iz].x - x;
+      var tdz = trunks[iz].z - z;
+      if (tdx * tdx + tdz * tdz < 11) near = true;
     }
     if (near) continue;
     addTree(x, z, 3 + Math.floor(hash(ix + 8) * 3));
@@ -430,7 +538,7 @@
 
   function buildFigure() {
     var dst = empty();
-    var suit = "#2c3140";
+    var suit = "#3a4456";
     var shirt = "#e6dfd2";
     var head = "#f0e9de";
     addBox(dst, -0.16, 1.05, 0, 0.28, 2.1, 0.3, suit);
@@ -443,7 +551,7 @@
     addBox(dst, 0, 4.82, 0, 0.62, 0.78, 0.56, head);
     var group = new THREE.Group();
     group.add(bake(dst));
-    group.position.set(FIG_X, 0, FIG_Z);
+    group.position.set(16, 0, 38);
     scene.add(group);
     return group;
   }
@@ -493,25 +601,28 @@
     addBox(body, 0, 1.92, 0, 0.4, 0.14, 0.4, "#241c18");
     group.add(bake(body));
 
-    function arm(side) {
+    function arm(side, withBeer) {
       var pivot = new THREE.Group();
       pivot.position.set(side * 0.4, 1.38, 0);
       var a = empty();
       addBox(a, 0, -0.28, 0, 0.18, 0.56, 0.18, coat);
       addBox(a, 0, -0.58, 0.02, 0.14, 0.14, 0.14, skin);
       pivot.add(bake(a));
-      var beer = makeBeer();
-      beer.position.set(0, -0.64, 0.12);
-      pivot.add(beer);
+      var beer = null;
+      if (withBeer) {
+        beer = makeBeer();
+        beer.position.set(0, -0.64, 0.12);
+        pivot.add(beer);
+      }
       group.add(pivot);
       return { pivot: pivot, beer: beer };
     }
 
-    var left = arm(-1);
-    var right = arm(1);
+    var left = arm(-1, false);
+    var right = arm(1, true);
     group.position.set(PERSON_X, 0, PERSON_Z);
     scene.add(group);
-    return { group: group, left: left.pivot, right: right.pivot, beerL: left.beer, beerR: right.beer };
+    return { group: group, left: left.pivot, right: right.pivot, beer: right.beer };
   }
   var person = makePerson();
 
@@ -585,24 +696,108 @@
     }
   }
 
+  function addBody(dst, coat, pants, hair) {
+    var skin = "#e0b898";
+    addBox(dst, -0.14, 0.42, 0, 0.22, 0.84, 0.22, pants);
+    addBox(dst, 0.14, 0.42, 0, 0.22, 0.84, 0.22, pants);
+    addBox(dst, 0, 1.12, 0, 0.56, 0.64, 0.32, coat);
+    addBox(dst, 0, 1.7, 0, 0.36, 0.36, 0.36, skin);
+    addBox(dst, -0.09, 1.74, 0.2, 0.08, 0.08, 0.05, "#1a1a1a");
+    addBox(dst, 0.09, 1.74, 0.2, 0.08, 0.08, 0.05, "#1a1a1a");
+    addBox(dst, 0, 1.92, 0, 0.4, 0.16, 0.4, hair);
+  }
+
+  function makeArm(coat, side) {
+    var pivot = new THREE.Group();
+    pivot.position.set(side * 0.42, 1.4, 0.06);
+    var a = empty();
+    addBox(a, 0, -0.3, 0, 0.16, 0.58, 0.16, coat);
+    addBox(a, 0, -0.62, 0.05, 0.13, 0.13, 0.13, "#e0b898");
+    pivot.add(bake(a));
+    return pivot;
+  }
+
   var bandSpecs = [
-    { x: 5.55, z: -36.7, coat: "#d9d3c6", pants: "#2a2e36", hair: "#1a1a1a", guitar: "chunk" },
-    { x: 5.45, z: -39.0, coat: "#31425e", pants: "#22262c", hair: "#24180f", guitar: "chunk" },
-    { x: 5.7, z: -41.15, coat: "#6a3e2c", pants: "#2a2424", hair: "#1c140e", guitar: "bass" },
-    { x: 6.55, z: -42.55, coat: "#3a3a40", pants: "#2a2a2e", hair: "#111111", drums: true }
+    { x: 20.5, z: -57.3, coat: "#d9d3c6", pants: "#2a2e36", hair: "#1a1a1a", guitar: "chunk" },
+    { x: 20.5, z: -59.8, coat: "#31425e", pants: "#22262c", hair: "#24180f", guitar: "chunk" },
+    { x: 20.5, z: -64.6, coat: "#6a3e2c", pants: "#2a2424", hair: "#1c140e", guitar: "bass" }
   ];
   var band = [];
   for (ix = 0; ix < bandSpecs.length; ix++) {
     var spec = bandSpecs[ix];
-    var bd = empty();
-    addHuman(bd, spec.coat, spec.pants, spec.hair, spec.guitar || null, !!spec.drums);
-    var bm = bake(bd);
-    bm.position.set(spec.x, STAGE_H, spec.z);
-    bm.rotation.y = -Math.PI / 2;
-    bm.userData.phase = ix * 0.7;
-    scene.add(bm);
-    band.push(bm);
+    var player = new THREE.Group();
+    var bodyDst = empty();
+    addBody(bodyDst, spec.coat, spec.pants, spec.hair);
+    player.add(bake(bodyDst));
+    var gdst = empty();
+    if (spec.guitar === "bass") blitGuitar(gdst, GUITAR_BASS, 0.48, "#8a4a28", "#3a2816");
+    else blitGuitar(gdst, GUITAR_CHUNK, 0.72, "#c47a32", "#4a3018");
+    var guitar = bake(gdst);
+    player.add(guitar);
+    var hold = makeArm(spec.coat, -1);
+    var strum = makeArm(spec.coat, 1);
+    player.add(hold);
+    player.add(strum);
+    player.position.set(spec.x, STAGE_H, spec.z);
+    player.rotation.y = -Math.PI / 2;
+    player.userData.phase = ix * 1.3;
+    player.userData.homeX = spec.x;
+    player.userData.homeZ = spec.z;
+    player.userData.guitar = guitar;
+    player.userData.hold = hold;
+    player.userData.strum = strum;
+    scene.add(player);
+    band.push(player);
   }
+
+  var drummer = new THREE.Group();
+  var drumBody = empty();
+  addHuman(drumBody, "#3a3a40", "#2a2a2e", "#111111", null, true);
+  drummer.add(bake(drumBody));
+  function makeStick(side) {
+    var pivot = new THREE.Group();
+    pivot.position.set(side * 0.32, 1.45, 0.34);
+    var stick = empty();
+    addBox(stick, 0, 0.32, 0, 0.06, 0.62, 0.06, "#f4f0e6");
+    pivot.add(bake(stick));
+    drummer.add(pivot);
+    return pivot;
+  }
+  var drumSticks = [makeStick(-1), makeStick(1)];
+  drummer.position.set(20.7, STAGE_H, -62.2);
+  drummer.rotation.y = -Math.PI / 2;
+  drummer.userData.phase = 2.4;
+  drummer.userData.homeX = 20.7;
+  drummer.userData.homeZ = -62.2;
+  scene.add(drummer);
+  band.push(drummer);
+
+  function buildCurtain() {
+    var dst = empty();
+    var cloth = ["#7c2434", "#5e1828", "#8c3040"];
+    var col, row;
+    for (col = 0; col < 10; col++) {
+      for (row = 0; row < 14; row++) {
+        addBox(
+          dst,
+          0,
+          0.45 + row * 0.72,
+          -65.6 + col * 1.05,
+          0.28,
+          0.68,
+          0.96,
+          cloth[(col + row) % 3]
+        );
+      }
+    }
+    var mesh = bake(dst);
+    var group = new THREE.Group();
+    group.position.set(17.55, 0, 0);
+    group.add(mesh);
+    scene.add(group);
+    return group;
+  }
+  var curtain = buildCurtain();
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -621,7 +816,7 @@
   }
 
   function blocked(px, pz) {
-    if (px < -15.2 || px > 13.5 || pz > 10.2 || pz < -47.2) return true;
+    if (px < -24 || px > 26 || pz > 46 || pz < -96) return true;
     var r = 0.32;
     var i, b, dx, dz;
     for (i = 0; i < solids.length; i++) {
@@ -640,7 +835,7 @@
   }
 
   var keys = {};
-  var yaw = 0;
+  var yaw = 2.65;
   var pitch = -0.03;
   var stickX = 0;
   var stickY = 0;
@@ -650,15 +845,29 @@
   var yawA = 0;
   var yawB = 0;
   var yawC = 0;
-  var beersState = 0;
-  var beerStartL = new THREE.Vector3();
-  var beerStartR = new THREE.Vector3();
-  var holdL = new THREE.Vector3();
-  var holdR = new THREE.Vector3();
+  var beerState = 0;
+  var beerStart = new THREE.Vector3();
+  var holdBeer = new THREE.Vector3();
   var localHold = new THREE.Vector3();
+  var figureAwake = false;
+  var huntSide = 1;
+  var huntAvoid = 0;
+  var born = performance.now();
+  var curtainDropped = false;
+  var stickBeat = 0;
+  var stickPulse = 0;
+  var songOn = false;
+  var songNext = 0;
+  var songStep = 0;
+  var songEl = null;
   var threat = 0;
+  var hear = 0;
+  var lookLocked = false;
+  var saidBeer = false;
+  var sayEl = document.getElementById("say");
   var walkT = 0;
   var moving = false;
+  var sprinting = false;
 
   function holdPoint(out, lx, ly, lz) {
     localHold.set(lx, ly, lz);
@@ -670,83 +879,280 @@
   function startCine() {
     mode = "cine";
     cineT = 0;
-    beersState = 0;
+    beerState = 0;
+    stickBeat = 0;
     yawA = yaw;
     yawB = yawToward(camera.position.x, camera.position.z, PERSON_X, PERSON_Z);
     yawC = yawToward(camera.position.x, camera.position.z, BAND_AIM_X, BAND_AIM_Z);
   }
 
+  function noiseBurst(seconds) {
+    var rate = audio.ctx.sampleRate;
+    var len = Math.max(1, Math.floor(rate * seconds));
+    var buf = audio.ctx.createBuffer(1, len, rate);
+    var data = buf.getChannelData(0);
+    var i;
+    for (i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    var src = audio.ctx.createBufferSource();
+    src.buffer = buf;
+    return src;
+  }
+
+  function playClick() {
+    if (!audio) return;
+    if (audio.ctx.state === "suspended") audio.ctx.resume();
+    var t = audio.ctx.currentTime;
+    var src = noiseBurst(0.09);
+    var hp = audio.ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 500;
+    var gain = audio.ctx.createGain();
+    gain.gain.setValueAtTime(0.85, t);
+    gain.gain.linearRampToValueAtTime(0.001, t + 0.09);
+    src.connect(hp);
+    hp.connect(gain);
+    gain.connect(audio.music);
+    src.start(t);
+    var osc = audio.ctx.createOscillator();
+    var og = audio.ctx.createGain();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(1400, t);
+    osc.frequency.exponentialRampToValueAtTime(420, t + 0.06);
+    og.gain.setValueAtTime(0.7, t);
+    og.gain.linearRampToValueAtTime(0.001, t + 0.07);
+    var body = audio.ctx.createOscillator();
+    var bg = audio.ctx.createGain();
+    body.type = "sine";
+    body.frequency.setValueAtTime(640, t);
+    body.frequency.exponentialRampToValueAtTime(180, t + 0.07);
+    bg.gain.setValueAtTime(0.55, t);
+    bg.gain.linearRampToValueAtTime(0.001, t + 0.08);
+    body.connect(bg);
+    bg.connect(audio.music);
+    body.start(t);
+    body.stop(t + 0.09);
+    osc.connect(og);
+    og.connect(audio.music);
+    osc.start(t);
+    osc.stop(t + 0.08);
+  }
+
+  function playDrum(kind) {
+    if (!audio) return;
+    var t = audio.ctx.currentTime;
+    if (kind === "kick") {
+      var osc = audio.ctx.createOscillator();
+      var gain = audio.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(196, t);
+      osc.frequency.exponentialRampToValueAtTime(78, t + 0.12);
+      gain.gain.setValueAtTime(0.72, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(gain);
+      gain.connect(audio.music);
+      osc.start(t);
+      osc.stop(t + 0.22);
+      return;
+    }
+    if (kind === "snare") {
+      var noise = noiseBurst(0.12);
+      var hp = audio.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 900;
+      var ng = audio.ctx.createGain();
+      ng.gain.setValueAtTime(0.45, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+      noise.connect(hp);
+      hp.connect(ng);
+      ng.connect(audio.music);
+      noise.start(t);
+      return;
+    }
+    var hat = noiseBurst(0.04);
+    var hf = audio.ctx.createBiquadFilter();
+    hf.type = "highpass";
+    hf.frequency.value = 5000;
+    var hg = audio.ctx.createGain();
+    hg.gain.setValueAtTime(0.16, t);
+    hg.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    hat.connect(hf);
+    hf.connect(hg);
+    hg.connect(audio.music);
+    hat.start(t);
+  }
+
+  var RIFF = [349.2, 440, 523.3, 392];
+  function playRiff(step) {
+    if (!audio) return;
+    var t = audio.ctx.currentTime;
+    var osc = audio.ctx.createOscillator();
+    var filter = audio.ctx.createBiquadFilter();
+    var gain = audio.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.value = RIFF[step % RIFF.length];
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(1800, t);
+    filter.frequency.exponentialRampToValueAtTime(700, t + 0.3);
+    gain.gain.setValueAtTime(0.2, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(audio.music);
+    osc.start(t);
+    osc.stop(t + 0.36);
+  }
+
+  function startSong() {
+    if (songOn) return;
+    songOn = true;
+    if (SONG_SRC) {
+      songEl = new Audio(SONG_SRC);
+      songEl.loop = true;
+      songEl.volume = 0.85;
+      var playPromise = songEl.play();
+      if (playPromise && playPromise.catch) playPromise.catch(function () {});
+      return;
+    }
+    if (!audio) return;
+    songStep = 0;
+    songNext = audio.ctx.currentTime + 0.05;
+  }
+
+  function updateSong() {
+    if (!songOn || songEl || !audio) return;
+    var t = audio.ctx.currentTime;
+    if (t < songNext) return;
+    var beat = songStep % 4;
+    if (beat === 0 || beat === 2) playDrum("kick");
+    if (beat === 1 || beat === 3) playDrum("snare");
+    playDrum("hat");
+    playRiff(songStep);
+    songStep++;
+    songNext = t + 0.48;
+  }
+
   function updateCine(dt) {
     cineT += dt;
     faceYaw(person.group, camera.position.x, camera.position.z);
-    if (cineT < 1.65) {
-      yaw = lerpAngle(yawA, yawB, smooth(cineT / 0.65));
-      pitch = lerp(pitch, -0.06, 0.12);
+    var beerInHand = beerState < 2;
+    if (beerInHand) {
+      yaw = lerpAngle(yawA, yawB, smooth(Math.min(1, cineT / 0.55)));
+      pitch = lerp(pitch, -0.05, 0.12);
     } else {
-      var u = smooth((cineT - 1.65) / 2.35);
+      var u = smooth(clamp((cineT - 2.15) / 2.15, 0, 1));
       yaw = lerpAngle(yawB, yawC, u);
-      pitch = lerp(-0.06, 0.05, u);
+      pitch = lerp(-0.05, 0.08, u);
     }
-    var arm = smooth(clamp((cineT - 0.2) / 0.85, 0, 1));
-    person.left.rotation.x = -1.22 * arm;
+    var arm = smooth(clamp((cineT - 0.25) / 0.9, 0, 1));
     person.right.rotation.x = -1.22 * arm;
 
-    if (beersState === 0 && cineT > 1.0) {
+    if (beerState === 0 && cineT > 1.15) {
       person.group.updateMatrixWorld(true);
-      person.beerL.getWorldPosition(beerStartL);
-      person.beerR.getWorldPosition(beerStartR);
-      person.beerL.parent.remove(person.beerL);
-      person.beerR.parent.remove(person.beerR);
-      scene.add(person.beerL);
-      scene.add(person.beerR);
-      person.beerL.position.copy(beerStartL);
-      person.beerR.position.copy(beerStartR);
-      person.beerL.quaternion.identity();
-      person.beerR.quaternion.identity();
-      beersState = 1;
+      person.beer.getWorldPosition(beerStart);
+      person.beer.parent.remove(person.beer);
+      scene.add(person.beer);
+      person.beer.position.copy(beerStart);
+      person.beer.quaternion.identity();
+      beerState = 1;
     }
-    if (beersState === 1) {
-      var bu = smooth(clamp((cineT - 1.0) / 0.7, 0, 1));
+    if (beerState === 1) {
+      var bu = smooth(clamp((cineT - 1.15) / 0.75, 0, 1));
       camera.updateMatrixWorld(true);
-      holdPoint(holdL, -0.46, -0.58, -1.45);
-      holdPoint(holdR, 0.46, -0.58, -1.45);
-      person.beerL.position.lerpVectors(beerStartL, holdL, bu);
-      person.beerR.position.lerpVectors(beerStartR, holdR, bu);
+      holdPoint(holdBeer, 0.34, -0.36, -0.82);
+      person.beer.position.lerpVectors(beerStart, holdBeer, bu);
       if (bu >= 1) {
-        camera.attach(person.beerL);
-        camera.attach(person.beerR);
-        person.beerL.position.set(-0.46, -0.58, -1.45);
-        person.beerR.position.set(0.46, -0.58, -1.45);
-        person.beerL.rotation.set(0.25, 0, 0.15);
-        person.beerR.rotation.set(0.25, 0, -0.15);
-        beersState = 2;
+        camera.attach(person.beer);
+        person.beer.position.set(0.34, -0.36, -0.82);
+        person.beer.rotation.set(0.25, 0, -0.12);
+        beerState = 2;
+        sayEl.style.display = "none";
       }
     }
-    if (cineT > 4.35) mode = "play";
+
+    var clicks = [4.45, 5.05, 5.65, 6.25];
+    while (beerState === 2 && stickBeat < 4 && cineT >= clicks[stickBeat]) {
+      playClick();
+      stickPulse = 1;
+      stickBeat++;
+    }
+    stickPulse = Math.max(0, stickPulse - dt * 7);
+    if (!songOn) {
+      drumSticks[0].rotation.z = 0.7 - stickPulse * 1.15;
+      drumSticks[1].rotation.z = -0.7 + stickPulse * 1.15;
+      curtain.position.x = 17.55 + Math.sin(stickPulse * 18) * stickPulse * 0.05;
+    }
+
+    if (stickBeat >= 4 && cineT > 6.45) {
+      var drop = smooth(clamp((cineT - 6.45) / 1.25, 0, 1));
+      curtain.position.y = -11.2 * drop;
+      curtain.position.x = 17.55;
+      stageSpot.intensity = 3.3 * drop;
+      stageSpotB.intensity = 2.2 * drop;
+      if (drop > 0.08) startSong();
+      if (drop >= 1) {
+        curtainDropped = true;
+        mode = "play";
+      }
+    }
   }
 
   function updateFigure(dt) {
+    if (!figureAwake) {
+      var sx = camera.position.x - START_X;
+      var sz = camera.position.z - START_Z;
+      if (sx * sx + sz * sz > 64 || performance.now() - born > 13000) figureAwake = true;
+      return;
+    }
     var px = camera.position.x;
     var pz = camera.position.z;
+    var indoors = inHall(px, pz) || pz < DOOR_Z - 0.2;
+    if (mode === "cine" || indoors) return;
     var dx = px - figure.position.x;
     var dz = pz - figure.position.z;
     var dist = Math.hypot(dx, dz) || 0.001;
-    var step;
-    var nx = figure.position.x;
-    var nz = figure.position.z;
-    if (dist > 3.05) {
-      step = Math.min(1.15 * dt, dist - 3.05);
-      nx += (dx / dist) * step;
-      nz += (dz / dist) * step;
-    } else if (dist < 2.15) {
-      step = 1.8 * dt;
-      nx += (-dz / dist) * step;
-      nz += (dx / dist) * step;
+    var dirx = dx / dist;
+    var dirz = dz / dist;
+    if (huntAvoid > 0) {
+      huntAvoid -= dt;
+      var ox = dirx;
+      var oz = dirz;
+      dirx = ox * 0.2 - oz * huntSide;
+      dirz = oz * 0.2 + ox * huntSide;
+      var sl = Math.hypot(dirx, dirz) || 1;
+      dirx /= sl;
+      dirz /= sl;
     }
-    if (nz < -12.2) nz = -12.2;
-    nx = clamp(nx, -11, 11);
-    figure.position.x = nx;
-    figure.position.z = nz;
+    function figClear(nx, nz) {
+      if (nz < ENTRANCE_Z + 1.35 || inHall(nx, nz) || nx < -22 || nx > 22) return false;
+      var ti, tdx, tdz;
+      for (ti = 0; ti < trunks.length; ti++) {
+        tdx = nx - trunks[ti].x;
+        tdz = nz - trunks[ti].z;
+        if (tdx * tdx + tdz * tdz < 0.72 * 0.72) return false;
+      }
+      return !blocked(nx, nz);
+    }
+    var step = dist > 2.55 ? Math.min(2.05 * dt, dist - 2.4) : 0;
+    var nx = figure.position.x + dirx * step;
+    var nz = figure.position.z + dirz * step;
+    if (step > 0 && figClear(nx, nz)) {
+      figure.position.x = nx;
+      figure.position.z = nz;
+    } else if (dist > 2.55 && huntAvoid <= 0) {
+      var push = 0.85;
+      var sx = figure.position.x - dirz * huntSide * push;
+      var sz = figure.position.z + dirx * huntSide * push;
+      if (!figClear(sx, sz)) {
+        huntSide *= -1;
+        sx = figure.position.x - dirz * huntSide * push;
+        sz = figure.position.z + dirx * huntSide * push;
+      }
+      if (figClear(sx, sz)) {
+        figure.position.x = sx;
+        figure.position.z = sz;
+        huntAvoid = 0.6;
+      }
+    }
     figure.position.y = Math.sin(performance.now() * 0.0015) * 0.04;
     faceYaw(figure, px, pz);
   }
@@ -777,16 +1183,18 @@
   function updateMove(dt) {
     var w = wish();
     moving = Math.abs(w.f) + Math.abs(w.s) > 0.05;
+    sprinting = moving && (keys.ShiftLeft || keys.ShiftRight);
     if (!moving) return;
+    var speed = sprinting ? SPRINT : WALK;
     var fx = -Math.sin(yaw);
     var fz = -Math.cos(yaw);
     var rx = Math.cos(yaw);
     var rz = -Math.sin(yaw);
-    var nx = camera.position.x + (fx * w.f + rx * w.s) * WALK * dt;
-    var nz = camera.position.z + (fz * w.f + rz * w.s) * WALK * dt;
+    var nx = camera.position.x + (fx * w.f + rx * w.s) * speed * dt;
+    var nz = camera.position.z + (fz * w.f + rz * w.s) * speed * dt;
     if (!blocked(nx, camera.position.z)) camera.position.x = nx;
     if (!blocked(camera.position.x, nz)) camera.position.z = nz;
-    walkT += dt;
+    walkT += dt * (sprinting ? 1.7 : 1);
   }
 
   var grain = document.getElementById("grain");
@@ -795,26 +1203,24 @@
   var knob = document.getElementById("knob");
 
   function drawGrain(amount) {
-    var heavy = amount > 0.62;
-    var w = heavy ? 72 : 150;
-    var h = heavy ? 40 : 84;
+    var w = 360;
+    var h = 200;
     if (grain.width !== w) {
       grain.width = w;
       grain.height = h;
     }
     var img = gctx.createImageData(w, h);
     var d = img.data;
-    var density = 0.35 + amount * 0.65;
-    var i, n, a;
+    var density = 0.1 + amount * 0.4;
+    var i, n;
     for (i = 0; i < d.length; i += 4) {
       if (Math.random() > density) continue;
       n = Math.random();
-      a = (heavy ? 150 : 70) + n * (heavy ? 105 : 90);
-      d[i] = d[i + 1] = d[i + 2] = n * 255;
-      d[i + 3] = a;
+      d[i] = d[i + 1] = d[i + 2] = 190 + n * 65;
+      d[i + 3] = 22 + amount * 70 + n * 18;
     }
     gctx.putImageData(img, 0, 0);
-    grain.style.opacity = String(0.16 + Math.pow(amount, 1.25) * 0.84);
+    grain.style.opacity = String(0.14 + amount * 0.4);
   }
 
   var audio = null;
@@ -826,6 +1232,7 @@
     var Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     var ctx = new Ctx();
+    if (ctx.state === "suspended") ctx.resume();
     var master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
@@ -835,18 +1242,28 @@
     filter.connect(master);
     var oscA = ctx.createOscillator();
     oscA.type = "sine";
-    oscA.frequency.value = 52;
+    oscA.frequency.value = 98;
     var gA = ctx.createGain();
     gA.gain.value = 0.55;
     oscA.connect(gA);
     gA.connect(filter);
     var oscB = ctx.createOscillator();
     oscB.type = "sine";
-    oscB.frequency.value = 79;
+    oscB.frequency.value = 146;
     var gB = ctx.createGain();
-    gB.gain.value = 0.16;
+    gB.gain.value = 0.22;
     oscB.connect(gB);
     gB.connect(filter);
+    var oscC = ctx.createOscillator();
+    oscC.type = "sawtooth";
+    oscC.frequency.value = 73;
+    var scare = ctx.createGain();
+    scare.gain.value = 0;
+    oscC.connect(scare);
+    scare.connect(filter);
+    var music = ctx.createGain();
+    music.gain.value = 0.9;
+    music.connect(ctx.destination);
     var nbuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     var nd = nbuf.getChannelData(0);
     for (var i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -861,25 +1278,103 @@
     noise.connect(nFilter);
     nFilter.connect(nGain);
     nGain.connect(master);
+    var lfo = ctx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = 0.45;
+    var lfoDepth = ctx.createGain();
+    lfoDepth.gain.value = 0;
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(nGain.gain);
     oscA.start();
     oscB.start();
+    oscC.start();
     noise.start();
-    master.gain.linearRampToValueAtTime(0.04, ctx.currentTime + 0.8);
-    audio = { ctx: ctx, master: master, filter: filter, nGain: nGain, oscB: oscB };
+    lfo.start();
+    master.gain.linearRampToValueAtTime(0.12, ctx.currentTime + 0.6);
+    audio = {
+      ctx: ctx,
+      master: master,
+      music: music,
+      filter: filter,
+      nFilter: nFilter,
+      nGain: nGain,
+      oscA: oscA,
+      oscB: oscB,
+      oscC: oscC,
+      scare: scare,
+      lfo: lfo,
+      lfoDepth: lfoDepth,
+      nextBreath: 0
+    };
+  }
+
+  function breathHalf(when, dur, loud, fromHz, toHz, rise) {
+    var src = noiseBurst(dur + 0.03);
+    var bp = audio.ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.Q.value = 0.72;
+    bp.frequency.setValueAtTime(fromHz, when);
+    bp.frequency.linearRampToValueAtTime(toHz, when + dur);
+    var low = audio.ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 2400;
+    var g = audio.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, loud), when + rise);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    src.connect(bp);
+    bp.connect(low);
+    low.connect(g);
+    g.connect(audio.ctx.destination);
+    src.start(when);
+    src.stop(when + dur + 0.03);
+  }
+
+  function updateBreath(amount) {
+    if (!audio) return;
+    var arena = camera.position.z < DOOR_Z - 0.2;
+    if (songOn || arena) return;
+    var t = audio.ctx.currentTime;
+    if (t < audio.nextBreath) return;
+    var h = clamp(amount, 0, 1);
+    var effort = clamp(h * 0.75 + (sprinting ? 0.55 : moving ? 0.12 : 0), 0, 1);
+    var inhale = 1.05 - effort * 0.32;
+    var pause = 0.16 - effort * 0.06;
+    var exhale = 1.35 - effort * 0.38;
+    var loud = 0.3 + effort * 0.28;
+    breathHalf(t, inhale, loud * 0.78, 480 + effort * 180, 1450 + effort * 350, inhale * 0.55);
+    breathHalf(t + inhale + pause, exhale, loud, 1280 + effort * 220, 420, 0.07);
+    audio.nextBreath = t + inhale + pause + exhale + (0.48 - effort * 0.2);
   }
 
   function updateAudio(amount) {
     if (!audio) return;
     var t = audio.ctx.currentTime;
-    var indoors = camera.position.z < DOOR_Z - 0.4;
-    audio.filter.frequency.setTargetAtTime(indoors ? 620 : 200 + amount * 140, t, 0.35);
-    audio.nGain.gain.setTargetAtTime(indoors ? 0.002 : amount * 0.045, t, 0.2);
-    audio.oscB.frequency.setTargetAtTime(76 + Math.sin(t * 0.17) * 2.5 + amount * 6, t, 0.4);
-    audio.master.gain.setTargetAtTime(indoors ? 0.05 : 0.038, t, 0.5);
+    var arena = camera.position.z < DOOR_Z - 0.2;
+    if (songOn || arena) {
+      audio.master.gain.setTargetAtTime(0, t, 0.12);
+      audio.nGain.gain.setTargetAtTime(0, t, 0.1);
+      audio.scare.gain.setTargetAtTime(0, t, 0.1);
+      audio.lfoDepth.gain.setTargetAtTime(0, t, 0.1);
+      audio.filter.frequency.setTargetAtTime(420, t, 0.4);
+      audio.lfo.frequency.setTargetAtTime(0.4, t, 0.3);
+      return;
+    }
+    var h = clamp(amount, 0, 1);
+    audio.filter.frequency.setTargetAtTime(260 + h * 2100, t, 0.22);
+    audio.nFilter.frequency.setTargetAtTime(1400 - h * 900, t, 0.3);
+    audio.nGain.gain.setTargetAtTime(0.012 + h * h * 0.5, t, 0.16);
+    audio.scare.gain.setTargetAtTime(h * h * 0.14, t, 0.22);
+    audio.oscA.frequency.setTargetAtTime(92 + h * 16, t, 0.35);
+    audio.oscB.frequency.setTargetAtTime(146 + h * 80 + Math.sin(t * 0.7) * (2 + h * 16), t, 0.18);
+    audio.oscC.frequency.setTargetAtTime(71 + h * 46, t, 0.28);
+    audio.lfo.frequency.setTargetAtTime(0.4 + h * h * 8.5, t, 0.2);
+    audio.lfoDepth.gain.setTargetAtTime(h * h * 0.16, t, 0.18);
+    audio.master.gain.setTargetAtTime(0.11 + h * 0.14, t, 0.3);
   }
 
   window.addEventListener("keydown", function (e) {
-    if (e.code === "KeyW" || e.code === "KeyA" || e.code === "KeyS" || e.code === "KeyD") {
+    if (e.code === "KeyW" || e.code === "KeyA" || e.code === "KeyS" || e.code === "KeyD" || e.code === "ShiftLeft" || e.code === "ShiftRight") {
       keys[e.code] = true;
       e.preventDefault();
     }
@@ -899,7 +1394,7 @@
   });
   document.addEventListener("mousemove", function (e) {
     if (document.pointerLockElement !== renderer.domElement) return;
-    if (mode !== "play") return;
+    if (mode !== "play" || lookLocked) return;
     yaw -= e.movementX * 0.00215;
     pitch -= e.movementY * 0.00215;
     pitch = clamp(pitch, -1.15, 1.2);
@@ -968,7 +1463,7 @@
     var s = touchById(e.touches, stickId);
     if (s) setStick(s);
     var l = touchById(e.touches, lookId);
-    if (l && mode === "play") {
+    if (l && mode === "play" && !lookLocked) {
       var dx = l.clientX - lookX;
       var dy = l.clientY - lookY;
       lookX = l.clientX;
@@ -1009,6 +1504,19 @@
     if (mode === "play") {
       updateMove(dt);
       if (!cineDone && doorHeldOpen && camera.position.z < DOOR_Z - 0.6) {
+        lookLocked = true;
+        if (!saidBeer) {
+          saidBeer = true;
+          sayEl.textContent = "there you are, i got you a beer!";
+          sayEl.style.display = "block";
+          if (window.speechSynthesis) {
+            var spoken = new SpeechSynthesisUtterance("there you are, i got you a beer!");
+            spoken.rate = 0.96;
+            spoken.pitch = 1;
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(spoken);
+          }
+        }
         var cdx = camera.position.x - PERSON_X;
         var cdz = camera.position.z - PERSON_Z;
         if (cdx * cdx + cdz * cdz < 2.7 * 2.7) {
@@ -1016,20 +1524,37 @@
           startCine();
         }
       }
+      if (lookLocked && !cineDone) {
+        yaw = yawToward(camera.position.x, camera.position.z, PERSON_X, PERSON_Z);
+        var pdx = PERSON_X - camera.position.x;
+        var pdz = PERSON_Z - camera.position.z;
+        var pdist = Math.hypot(pdx, pdz) || 0.001;
+        pitch = clamp(Math.atan2(1.42 - EYE, pdist), -0.35, 0.15);
+      }
       if (mode === "play") faceYaw(person.group, camera.position.x, camera.position.z);
     }
     if (mode === "cine") updateCine(dt);
     updateFigure(dt);
+    updateSong();
     updateDoor(dt);
 
     var fdx = camera.position.x - figure.position.x;
     var fdz = camera.position.z - figure.position.z;
     var fdist = Math.hypot(fdx, fdz);
-    var targetThreat = clamp((12.5 - fdist) / (12.5 - 2.4), 0, 1);
-    if (mode === "cine" || camera.position.z < DOOR_Z - 0.3) targetThreat = 0;
-    threat += (targetThreat - threat) * Math.min(1, dt * 2.2);
+    var inArena = camera.position.z < DOOR_Z - 0.2;
+    var inPassage = inHall(camera.position.x, camera.position.z) && !inArena;
+    var safe = mode === "cine" || !figureAwake || inPassage || inArena;
+    var seen = clamp((15 - fdist) / (15 - 2.2), 0, 1);
+    var targetThreat = safe ? 0 : Math.pow(seen, 1.05);
+    var fade = inPassage ? 0.38 : (safe ? 1.4 : 2.2);
+    threat += (targetThreat - threat) * Math.min(1, dt * fade);
+    var hearRaw = clamp((17 - fdist) / (17 - 2.3), 0, 1);
+    var targetHear = (safe || inArena) ? 0 : Math.pow(hearRaw, 1.2);
+    var hearRate = inPassage ? 0.32 : (targetHear < hear ? 5 : 1.4);
+    if (inArena) hear = 0;
+    else hear += (targetHear - hear) * Math.min(1, dt * hearRate);
 
-    var bob = moving && mode === "play" ? Math.sin(walkT * 10) * 0.03 : 0;
+    var bob = moving && mode === "play" ? Math.sin(walkT * 10) * (sprinting ? 0.05 : 0.03) : 0;
     var roll = mode === "play" ? (Math.random() - 0.5) * threat * threat * 0.025 : 0;
     camera.position.y = EYE + bob;
     camera.rotation.x = pitch;
@@ -1037,12 +1562,34 @@
     camera.rotation.z = roll;
 
     var now = performance.now() * 0.001;
-    var bi;
+    var bi, member, ph, energy;
     for (bi = 0; bi < band.length; bi++) {
-      band[bi].position.y = STAGE_H + Math.sin(now * 2.3 + band[bi].userData.phase) * 0.035;
+      member = band[bi];
+      ph = member.userData.phase || 0;
+      energy = songOn ? 1 : 0;
+      member.position.x = member.userData.homeX + Math.cos(now * 0.85 + ph) * energy * 0.45;
+      member.position.z = member.userData.homeZ + Math.sin(now * (0.95 + ph * 0.08)) * (0.06 + energy * 1.15);
+      member.position.y = STAGE_H + (energy ? Math.abs(Math.sin(now * 6.4 + ph)) * 0.12 : Math.sin(now * 1.3 + ph) * 0.015);
+      member.rotation.z = Math.sin(now * 2.4 + ph) * (0.03 + energy * 0.16);
+      if (member.userData.strum) {
+        var strum = energy ? Math.sin(now * 16 + ph) : 0;
+        member.userData.strum.rotation.x = -0.2 + strum * 1.15;
+        member.userData.hold.rotation.x = -0.95;
+        member.userData.hold.rotation.z = 0.45;
+        member.userData.guitar.rotation.z = strum * 0.16;
+        member.userData.guitar.position.y = strum * 0.03;
+      }
+    }
+    if (songOn) {
+      var down = Math.sin(now * 13) > 0;
+      drumSticks[0].rotation.z = 0.15;
+      drumSticks[1].rotation.z = -0.15;
+      drumSticks[0].rotation.x = down ? 1.2 : 0.15;
+      drumSticks[1].rotation.x = down ? 0.15 : 1.2;
     }
 
-    updateAudio(threat);
+    updateAudio(hear);
+    updateBreath(hear);
     drawGrain(threat);
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
